@@ -34,6 +34,9 @@ public class ToolSchemaTests(McpToolsFixture fixture)
     [InlineData("Click", "button", "left", "right", "middle")]
     [InlineData("Scroll", "direction", "up", "down", "left", "right")]
     [InlineData("Scroll", "type", "vertical", "horizontal")]
+    [InlineData("WaitFor", "condition", "text_exists", "text_gone", "window_exists", "window_gone", "active_window",
+        "element_exists", "element_gone", "element_enabled", "focused_element", "changed", "idle")]
+    [InlineData("WaitFor", "scope", "foreground", "process", "desktop")]
     public void EnumeratedParameters_ExposeAllowedValues(string tool, string param, params string[] expected)
     {
         var values = EnumValues(Prop(tool, param));
@@ -82,6 +85,7 @@ public class ToolSchemaTests(McpToolsFixture fixture)
     [Theory]
     [InlineData("PowerShell")]
     [InlineData("Wait")]
+    [InlineData("WaitFor")]
     [InlineData("Perform")]
     [InlineData("App")]
     public void InfrastructureParameters_DoNotLeakIntoSchema(string tool)

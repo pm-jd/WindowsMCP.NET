@@ -40,6 +40,7 @@ public static class McpServerSetup
         - Start with Context (default: active window + screenshot). Include "ui_tree" to get numbered element labels, then target labels in Click/Type/Perform instead of raw coordinates.
         - Batch UI steps with Perform (click, type, shortcut, scroll, move, wait in one call). It returns per-step results plus a screenshot.
         - For precise UI work call Observe (compact state of the foreground app with stable element ids) and pass ids as "element" to Click/Type/Perform; results report effect=changed/unchanged.
+        - To wait for the UI (a dialog, a text, an element becoming enabled, the window settling) call WaitFor instead of repeated Wait + Screenshot/Observe: it checks on the server and returns as soon as the condition holds, or [TIMEOUT after Ns] with the last state.
         - Focus or start an application with App(mode="ensure", name="<process name>"); App(mode="status") only checks. No screenshot round-trip needed.
         - List tools (FileSystem list/search, Process list, Registry list) paginate with offset/limit and report has_more/next_offset. Pass format="json" for machine-readable output.
         - Prefer the FileSystem/Registry/Process tools over PowerShell for simple operations. PowerShell returns up to 30,000 characters by default (max_output, up to 1,000,000), keeping the beginning and the end.
