@@ -1,6 +1,6 @@
 # WindowsMCP.NET
 
-Windows desktop automation MCP server for Claude Code. Provides 21 tools for UI automation, file system operations, and system management on remote Windows machines.
+Windows desktop automation MCP server for Claude Code. Provides 22 tools for UI automation, file system operations, and system management on remote Windows machines.
 
 ## Build & Test
 
@@ -8,11 +8,11 @@ Windows desktop automation MCP server for Claude Code. Provides 21 tools for UI 
 # Build (use Release — Debug exe may be locked by running instance)
 dotnet build src/WindowsMCP.NET -c Release
 
-# Unit tests (675 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
+# Unit tests (705 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
 # filter with --filter-trait / --filter-not-trait "Category=..." instead of the old --filter syntax.
 dotnet test tests/WindowsMCP.NET.Tests -c Release -v q
 
-# Parity tests (51 tests: 21 schema + 30 functional — requires desktop session)
+# Parity tests (52 tests: 22 schema + 30 functional — requires desktop session)
 # NOTE: Parity tests launch the Debug exe from bin/Debug/.../win-x64/. Build that first
 # with `dotnet build src/WindowsMCP.NET -c Debug -r win-x64` or the apphost will fail
 # with "No frameworks were found".
@@ -42,7 +42,7 @@ dotnet publish src/WindowsMCP.NET -c Release -r win-x64 -p:GitHubPat=<token> -o 
   - reads before the action fail as `ElementNotFoundException` with nothing done; no read after an action (read-back, rect, focus, hit-test, signature) may turn the executed action into an error
 - **Cancellation & progress**: async tools take a `CancellationToken` (bound to the client's request; PowerShell/Notification kill their child process on cancel); `Perform` reports one progress notification per step via `IProgress<ProgressNotificationValue>`
 
-## Tools (21)
+## Tools (22)
 
 | Tool | Purpose |
 |------|---------|
@@ -57,6 +57,7 @@ dotnet publish src/WindowsMCP.NET -c Release -r win-x64 -p:GitHubPat=<token> -o 
 | **Scroll** | Scroll mouse wheel |
 | **Move** | Move cursor, optional drag |
 | **Wait** | Pause execution (max 10s) |
+| **WaitFor** | Wait until a UI condition holds, checked on the server (`WaitRules`, pure and unit-tested): `text_exists/text_gone` (observation texts, element names/values, titles), `element_exists/element_gone/element_enabled` (Observe id or name part), `focused_element`, `window_exists/window_gone/active_window` (Win32 titles, desktop-wide, also while an app does not answer UIA), `changed` (signature differs from the start), `idle` (signature unchanged for `stable_for`). Matching ignores case; text/element/change conditions read `scope` like `Observe` and remember the observation, so named ids can be acted on. `timeout` 0–300 s (default 10), `interval` 0.1–5 s; always one check, one more at the deadline; a check is not cut off. Not met: `[TIMEOUT after Ns] … last state: …` (not an error) plus the unreadable windows; a `*_gone` condition is never met while a window in scope is unreadable. Progress notification per check |
 | **MultiSelect** | Click multiple UI elements (labels or element ids) sequentially |
 | **MultiEdit** | Fill multiple form fields (labels or element ids) |
 | **FileSystem** | File ops: read, write, copy, move, delete, list, search, info, read_base64, write_base64. `list/search/info` support `format=json` and `offset/limit` pagination (default limit 200). `delete` of a directory clears read-only attributes and retries once when `Directory.Delete` refuses; junctions/symlinks are neither changed nor entered, so only the link goes |
