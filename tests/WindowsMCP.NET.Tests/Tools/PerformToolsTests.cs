@@ -9,7 +9,7 @@ public class PerformToolsTests
     [Fact]
     public void ParseSteps_ValidActions()
     {
-        var json = JsonDocument.Parse("""
+        var json = JsonElement.Parse("""
             [
                 {"action": "click", "label": "3"},
                 {"action": "type", "text": "hello"},
@@ -18,7 +18,7 @@ public class PerformToolsTests
                 {"action": "scroll", "direction": "down"},
                 {"action": "move", "loc": [100, 200]}
             ]
-        """).RootElement;
+        """);
 
         var steps = PerformTools.ParseSteps(json);
         Assert.Equal(6, steps.Count);
@@ -33,7 +33,7 @@ public class PerformToolsTests
     [Fact]
     public void ParseSteps_UnknownAction_Rejected()
     {
-        var json = JsonDocument.Parse("""[{"action": "explode"}]""").RootElement;
+        var json = JsonElement.Parse("""[{"action": "explode"}]""");
         var steps = PerformTools.ParseSteps(json);
         Assert.Single(steps);
         Assert.Equal("explode", steps[0].Action);
@@ -43,7 +43,7 @@ public class PerformToolsTests
     [Fact]
     public void ParseSteps_EmptyArray()
     {
-        var json = JsonDocument.Parse("""[]""").RootElement;
+        var json = JsonElement.Parse("""[]""");
         var steps = PerformTools.ParseSteps(json);
         Assert.Empty(steps);
     }
@@ -51,7 +51,7 @@ public class PerformToolsTests
     [Fact]
     public void ParseSteps_MissingAction_Rejected()
     {
-        var json = JsonDocument.Parse("""[{"text": "no action field"}]""").RootElement;
+        var json = JsonElement.Parse("""[{"text": "no action field"}]""");
         var steps = PerformTools.ParseSteps(json);
         Assert.Single(steps);
         Assert.True(steps[0].IsUnknown);

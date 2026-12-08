@@ -36,7 +36,7 @@ public class ElementActionToolsTests(McpToolsFixture fixture)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement;
+    private static JsonElement Json(string json) => JsonElement.Parse(json);
 
     private static ResolvedElement Resolved(IActionTarget target, string describe) =>
         new(target, describe, new ElementLocator("p", "c", []), Pid: 4711, WindowHandle: 0x1234);
