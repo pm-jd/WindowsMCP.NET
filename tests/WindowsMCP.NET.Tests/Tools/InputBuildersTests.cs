@@ -33,6 +33,27 @@ public class InputBuildersTests
     }
 
     [Fact]
+    public void BuildClearLineInputs_IsHomeShiftEndDelete_WithoutCtrlA()
+    {
+        const ushort vkShift = 0x10, vkEnd = 0x23, vkHome = 0x24, vkDelete = 0x2E, vkControl = 0x11, vkA = 0x41;
+
+        var inputs = InputFactory.BuildClearLineInputs();
+
+        Assert.Equal(
+            new (ushort Vk, bool Up)[]
+            {
+                (vkHome, false), (vkHome, true),
+                (vkShift, false), (vkEnd, false), (vkEnd, true), (vkShift, true),
+                (vkDelete, false), (vkDelete, true),
+            },
+            inputs.Select(i => (i.U.ki.wVk, (i.U.ki.dwFlags & User32.KEYEVENTF_KEYUP) != 0)).ToArray());
+        Assert.DoesNotContain(inputs, i => i.U.ki.wVk is vkControl or vkA);
+        // Navigation-block keys are sent as extended keys, so with NumLock on they are not read as number-pad digits.
+        Assert.All(inputs.Where(i => i.U.ki.wVk != vkShift),
+            i => Assert.NotEqual(0u, i.U.ki.dwFlags & User32.KEYEVENTF_EXTENDEDKEY));
+    }
+
+    [Fact]
     public void BuildTextInputs_Tab_BecomesTabKeystroke()
     {
         var inputs = InputFactory.BuildTextInputs("\t");

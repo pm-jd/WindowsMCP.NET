@@ -19,7 +19,7 @@ public sealed class InputDriver : IInputDriver
     public void TypeText(string text, bool clear, bool pressEnter)
     {
         if (clear)
-            InputFactory.SelectAllAndDelete();
+            InputFactory.ClearLine();
 
         InputFactory.Send(InputFactory.BuildTextInputs(text));
 

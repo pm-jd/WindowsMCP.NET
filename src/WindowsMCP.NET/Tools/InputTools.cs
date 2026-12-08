@@ -198,8 +198,9 @@ public static class InputTools
         [Description("Text to type")] string text,
         [Description("Optional: click this label before typing")] string? label = null,
         [Description("Coordinate to click before typing as [x, y]")] int[]? loc = null,
-        [Description("Select all (Ctrl+A then Delete) before typing. With 'element': clear=false (the default) appends the text to the field's current value; " +
-                     "pass clear=true to set the field to exactly the text")] bool clear = false,
+        [Description("Clear the field before typing. By keyboard this sends Home, Shift+End, Delete (not Ctrl+A, which many grids take as 'select all records'), " +
+                     "so in a multi-line field only the caret's line is cleared; with 'element' the value is set through the control where possible. " +
+                     "With 'element': clear=false (the default) appends the text to the field's current value; pass clear=true to set the field to exactly the text")] bool clear = false,
         [Description("Press Enter after typing")] bool press_enter = false,
         [Description("Element id from the last Observe (e.g. 'e7q2k'); takes precedence over label and loc; resolved against the live UI. " +
                      "The text is set via the control's value where possible (then \\n and \\t are not converted to Enter/Tab) and the value is read back")] string? element = null,
@@ -222,7 +223,7 @@ public static class InputTools
             }
 
             if (clear)
-                InputFactory.SelectAllAndDelete();
+                InputFactory.ClearLine();
 
             InputFactory.Send(InputFactory.BuildTextInputs(text));
 

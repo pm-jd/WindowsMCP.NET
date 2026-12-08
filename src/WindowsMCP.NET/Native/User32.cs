@@ -165,6 +165,7 @@ internal static partial class User32
     internal const uint MOUSEEVENTF_HWHEEL = 0x01000;
     internal const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
 
+    internal const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     internal const uint KEYEVENTF_KEYUP = 0x0002;
     internal const uint KEYEVENTF_UNICODE = 0x0004;
 
