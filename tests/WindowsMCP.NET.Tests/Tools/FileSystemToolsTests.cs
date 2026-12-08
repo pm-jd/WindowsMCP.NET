@@ -65,6 +65,63 @@ public class FileSystemToolsTests : IDisposable
     }
 
     [Fact]
+    public void Delete_DirectoryWithReadOnlyContent_RemovesIt()
+    {
+        var dir = Path.Combine(_tempDir, "ro_tree");
+        var sub = Directory.CreateDirectory(Path.Combine(dir, "sub")).FullName;
+        var file = Path.Combine(sub, "locked.txt");
+        File.WriteAllText(file, "x");
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        File.SetAttributes(sub, FileAttributes.Directory | FileAttributes.ReadOnly);
+
+        var result = FileSystemTools.FileSystem(FileSystemMode.Delete, dir);
+
+        Assert.True(result.IsError is not true, result.Text());
+        Assert.False(Directory.Exists(dir));
+    }
+
+    [Fact]
+    public void Delete_DirectoryWithJunction_DeletesOnlyTheLink()
+    {
+        // The junction's target lies outside the deleted tree and holds a read-only file:
+        // clearing read-only attributes must not walk into it, and deleting must not remove it.
+        var target = Directory.CreateDirectory(Path.Combine(_tempDir, "target")).FullName;
+        var targetFile = Path.Combine(target, "keep.txt");
+        File.WriteAllText(targetFile, "keep");
+        File.SetAttributes(targetFile, FileAttributes.ReadOnly);
+
+        var dir = Directory.CreateDirectory(Path.Combine(_tempDir, "with_junction")).FullName;
+        var roFile = Path.Combine(dir, "locked.txt");
+        File.WriteAllText(roFile, "x");
+        File.SetAttributes(roFile, FileAttributes.ReadOnly);
+        var link = Path.Combine(dir, "link");
+        CreateJunction(link, target);
+
+        var result = FileSystemTools.FileSystem(FileSystemMode.Delete, dir);
+
+        Assert.True(result.IsError is not true, result.Text());
+        Assert.False(Directory.Exists(dir));
+        Assert.True(File.Exists(targetFile));
+        Assert.True(File.GetAttributes(targetFile).HasFlag(FileAttributes.ReadOnly));
+    }
+
+    private static void CreateJunction(string link, string target)
+    {
+        // mklink /J needs no privilege (unlike symbolic links).
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/c mklink /J \"{link}\" \"{target}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!;
+        p.WaitForExit();
+        Assert.True(Directory.Exists(link), "junction could not be created");
+        Assert.True(File.GetAttributes(link).HasFlag(FileAttributes.ReparsePoint));
+    }
+
+    [Fact]
     public void Search_FindsFiles()
     {
         File.WriteAllText(Path.Combine(_tempDir, "match.cs"), "");
@@ -292,7 +349,14 @@ public class FileSystemToolsTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_tempDir))
-            Directory.Delete(_tempDir, true);
+        if (!Directory.Exists(_tempDir))
+            return;
+        foreach (var f in Directory.EnumerateFileSystemEntries(_tempDir, "*", SearchOption.AllDirectories))
+        {
+            var attrs = File.GetAttributes(f);
+            if (attrs.HasFlag(FileAttributes.ReadOnly) && !attrs.HasFlag(FileAttributes.ReparsePoint))
+                File.SetAttributes(f, attrs & ~FileAttributes.ReadOnly);
+        }
+        Directory.Delete(_tempDir, true);
     }
 }
