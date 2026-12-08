@@ -36,6 +36,17 @@ public class PowerShellOutputTests
     }
 
     [Fact]
+    public void CleanStderr_ErrorEchoingTheScript_LeavesOutTheProgressPrefix()
+    {
+        // Measured: Write-Error at the top level quotes the whole script, the prefix line included.
+        var stderr = "#< CLIXML\r\n" + Objs +
+                     """<S S="Error">$ProgressPreference='SilentlyContinue'_x000D__x000A_</S>""" +
+                     """<S S="Error">Write-Error 'broken'; 'done' : broken_x000D__x000A_</S></Objs>""";
+
+        Assert.Equal("Write-Error 'broken'; 'done' : broken", PowerShellOutput.CleanStderr(stderr));
+    }
+
+    [Fact]
     public void CleanStderr_ProgressOnly_IsEmpty()
     {
         var stderr = "#< CLIXML\r\n" + Objs +
