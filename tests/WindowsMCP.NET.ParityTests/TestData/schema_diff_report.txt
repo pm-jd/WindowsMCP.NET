@@ -1,16 +1,21 @@
 === Schema Diff Report ===
 Tools only in baseline  : 0
-Tools only in actual    : 3
-Tools with differences  : 11
-Total differences       : 27
+Tools only in actual    : 5
+Tools with differences  : 12
+Total differences       : 32
 
 --- New tools (in actual only) ---
   + Context
+  + DisplayInventory
   + Observe
   + Perform
+  + WaitFor
 
 --- App ---
   [App.params.format] baseline=missing actual=exists
+
+--- PowerShell ---
+  [PowerShell.params.max_output] baseline=missing actual=exists
 
 --- FileSystem ---
   [FileSystem.params.format] baseline=missing actual=exists
@@ -19,10 +24,12 @@ Total differences       : 27
   [Snapshot.params.use_ui_tree] baseline=exists actual=missing
   [Snapshot.params.width_reference_line] baseline=exists actual=missing
   [Snapshot.params.height_reference_line] baseline=exists actual=missing
+  [Snapshot.params.region] baseline=missing actual=exists
 
 --- Screenshot ---
   [Screenshot.params.width_reference_line] baseline=exists actual=missing
   [Screenshot.params.height_reference_line] baseline=exists actual=missing
+  [Screenshot.params.region] baseline=missing actual=exists
 
 --- Click ---
   [Click.params.element] baseline=missing actual=exists

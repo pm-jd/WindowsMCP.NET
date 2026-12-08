@@ -7,8 +7,9 @@ using WindowsMcpNet.Native;
 namespace WindowsMcpNet.Services;
 
 /// <summary>A PNG screenshot. <see cref="Note"/> is set when the session had no display and the image was composed
-/// from its windows — the caller should pass that on, because such a picture can lack windows or show stale parts.</summary>
-public sealed record ScreenCapture(byte[] Png, string? Note);
+/// from its windows — the caller should pass that on, because such a picture can lack windows or show stale parts.
+/// <see cref="Bounds"/> is the screen area the image shows: image pixel (0, 0) is screen <c>Bounds.Location</c>.</summary>
+public sealed record ScreenCapture(byte[] Png, string? Note, Rectangle Bounds);
 
 public sealed class ScreenCaptureService
 {
@@ -84,17 +85,17 @@ public sealed class ScreenCaptureService
         return ms.ToArray();
     }
 
-    /// <summary>Captures one monitor (or the primary) as PNG. See <see cref="CaptureScreenWithNote"/>.</summary>
-    public byte[] CaptureScreen(int? displayIndex = null) => CaptureScreenWithNote(displayIndex).Png;
-
-    /// <summary>Captures one monitor (or the primary) as PNG; in a session without a display the image is composed
-    /// from the windows and <see cref="ScreenCapture.Note"/> says so.</summary>
-    public ScreenCapture CaptureScreenWithNote(int? displayIndex = null)
+    /// <summary>Captures a screen region, one monitor or the primary as PNG (see
+    /// <see cref="DisplayLayout.ResolveCaptureArea"/>: a region that does not fit, or a display that does not exist,
+    /// is an <see cref="ArgumentException"/>). In a session without a display the image is composed from the windows
+    /// and <see cref="ScreenCapture.Note"/> says so.</summary>
+    public ScreenCapture CaptureScreenWithNote(int? displayIndex = null, int[]? region = null)
     {
-        using var bitmap = CaptureBitmap(ResolveBounds(displayIndex), out var note);
+        var bounds = DisplayLayout.ResolveCaptureArea(Monitors.Enumerate(), Monitors.VirtualScreen(), displayIndex, region);
+        using var bitmap = CaptureBitmap(bounds, out var note);
         using var ms = new MemoryStream();
         bitmap.Save(ms, ImageFormat.Png);
-        return new ScreenCapture(ms.ToArray(), note);
+        return new ScreenCapture(ms.ToArray(), note, bounds);
     }
 
     /// <summary>Copies <paramref name="bounds"/> from the screen. Only the "no display" failure of the GDI copy
@@ -150,46 +151,6 @@ public sealed class ScreenCaptureService
             bitmap.Dispose();
             throw;
         }
-    }
-
-    private static Rectangle ResolveBounds(int? displayIndex)
-    {
-        var monitors = EnumerateMonitors();
-
-        Rectangle bounds;
-        if (displayIndex.HasValue && displayIndex.Value < monitors.Count)
-        {
-            bounds = monitors[displayIndex.Value];
-        }
-        else
-        {
-            // Primary screen — the monitor that contains (0,0)
-            bounds = monitors.FirstOrDefault(m => m.Contains(0, 0));
-            if (bounds.IsEmpty)
-            {
-                // Fall back to virtual screen if no monitor contains origin
-                int x = User32.GetSystemMetrics(User32.SM_XVIRTUALSCREEN);
-                int y = User32.GetSystemMetrics(User32.SM_YVIRTUALSCREEN);
-                int w = User32.GetSystemMetrics(User32.SM_CXVIRTUALSCREEN);
-                int h = User32.GetSystemMetrics(User32.SM_CYVIRTUALSCREEN);
-                if (w == 0 || h == 0)
-                    throw new InvalidOperationException("No screen found.");
-                bounds = new Rectangle(x, y, w, h);
-            }
-        }
-
-        return bounds;
-    }
-
-    private static List<Rectangle> EnumerateMonitors()
-    {
-        var monitors = new List<Rectangle>();
-        User32.EnumDisplayMonitors(nint.Zero, nint.Zero, (_, _, ref rect, _) =>
-        {
-            monitors.Add(new Rectangle(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top));
-            return true;
-        }, nint.Zero);
-        return monitors;
     }
 
     public byte[] AnnotateScreenshot(byte[] pngBytes, IReadOnlyList<(int X, int Y, string Label)> annotations)

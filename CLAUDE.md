@@ -1,6 +1,6 @@
 # WindowsMCP.NET
 
-Windows desktop automation MCP server for Claude Code. Provides 22 tools for UI automation, file system operations, and system management on remote Windows machines.
+Windows desktop automation MCP server for Claude Code. Provides 23 tools for UI automation, file system operations, and system management on remote Windows machines.
 
 ## Build & Test
 
@@ -8,11 +8,11 @@ Windows desktop automation MCP server for Claude Code. Provides 22 tools for UI 
 # Build (use Release — Debug exe may be locked by running instance)
 dotnet build src/WindowsMCP.NET -c Release
 
-# Unit tests (705 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
+# Unit tests (726 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
 # filter with --filter-trait / --filter-not-trait "Category=..." instead of the old --filter syntax.
 dotnet test tests/WindowsMCP.NET.Tests -c Release -v q
 
-# Parity tests (52 tests: 22 schema + 30 functional — requires desktop session)
+# Parity tests (53 tests: 23 schema + 30 functional — requires desktop session; GenerateSchemaDiffReport compares against the old Python baseline and fails while the schemas differ)
 # NOTE: Parity tests launch the Debug exe from bin/Debug/.../win-x64/. Build that first
 # with `dotnet build src/WindowsMCP.NET -c Debug -r win-x64` or the apphost will fail
 # with "No frameworks were found".
@@ -42,15 +42,16 @@ dotnet publish src/WindowsMCP.NET -c Release -r win-x64 -p:GitHubPat=<token> -o 
   - reads before the action fail as `ElementNotFoundException` with nothing done; no read after an action (read-back, rect, focus, hit-test, signature) may turn the executed action into an error
 - **Cancellation & progress**: async tools take a `CancellationToken` (bound to the client's request; PowerShell/Notification kill their child process on cancel); `Perform` reports one progress notification per step via `IProgress<ProgressNotificationValue>`
 
-## Tools (22)
+## Tools (23)
 
 | Tool | Purpose |
 |------|---------|
 | **Context** | Get system state (active window, screenshot, UI tree, clipboard, processes) |
 | **Observe** | Compact state of the foreground app (windows, focus, actionable elements with stable ids, optional JPEG) for precise interaction. Values ≤ 200 chars, names/texts ≤ 120 (`…(+n chars)`), ≤ 80 texts; password values are never collected; a failed screenshot is reported in a text block, not as an error. Never silently empty: a window that does not answer UI Automation is listed as `unreadable` (Win32 title/rect, no elements) with a one-line explanation, and the screenshot is still returned. When `max_elements` (default 300, clamped 10–500) cuts the list, the footer says `truncated: N more elements (max_elements=300)`; JSON `"omitted": N` |
 | **Perform** | Execute batched UI action chains (click, type, shortcut, scroll, move, wait); click/type steps accept `element` ids (rejected on other steps), report `effect`, stop after 3 element steps without visible change |
-| **Snapshot** | Capture screenshot + build UI element tree with numbered labels |
-| **Screenshot** | Fast screenshot without rebuilding UI tree |
+| **Snapshot** | Capture screenshot + build UI element tree with numbered labels; `display`/`region` as in Screenshot |
+| **Screenshot** | Fast screenshot without rebuilding UI tree. Primary display by default, `display=<index>` (DisplayInventory) or `region=[left, top, right, bottom]` (physical pixels, right/bottom exclusive, wins over `display`). A region that is empty or reaches outside the virtual screen, or a display index that does not exist, is an `[ERROR]` — never a silent capture of something else (`DisplayLayout.ResolveCaptureArea`, pure and unit-tested). Labels are moved into image coordinates and those outside the area dropped (`DisplayLayout.ToImage`); an image not starting at screen (0, 0) is followed by a text block naming its screen area (`DisplayLayout.OriginNote`) |
+| **DisplayInventory** | Displays in `EnumDisplayMonitors` order (= the `display` index): device name, bounds, work area, primary, effective DPI (`GetDpiForMonitor`), scale, orientation, plus the virtual screen (`Native/Monitors`). `format=json` |
 | **Click** | Click at coordinates, a labeled UI element or an `Observe` element id (`element`; `method=auto`: mouse first for buttons/links/plain menu items, UIA pattern first for the rest; reports `effect`) |
 | **Type** | Type text with optional target click or `Observe` element id (`element`; value-verified, a password field reports `not_verified`); `\n` is sent as Enter, `\t` as Tab. With `element`, `clear=false` (default) appends to the field's value — the result then says `Appended … — now '…'`; a `value_mismatch` says `(field shows '…', expected '…')`. `clear` by keyboard sends Home, Shift+End, Delete (`InputFactory.ClearLine`), never Ctrl+A — grids (MCS) take Ctrl+A as "select all records"; in a multi-line field only the caret's line is cleared |
 | **Shortcut** | Send keyboard shortcuts (ctrl+c, alt+f4, win+printscreen, ctrl++ for the plus key; see `InputTools.ParseShortcut`). When `SendInput` inserts fewer events than given (UIPI, no interactive desktop) it returns `[ERROR]` and first releases the keys left pressed (`InputFactory.KeysStillDown`) |
