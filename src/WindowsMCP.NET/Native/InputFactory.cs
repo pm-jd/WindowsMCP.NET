@@ -82,10 +82,35 @@ internal static class InputFactory
         return inputs.ToArray();
     }
 
-    public static void Send(params INPUT[] inputs)
+    /// <summary>Sends the batch; returns how many events <c>SendInput</c> inserted (fewer than given when the
+    /// input is blocked, e.g. by UIPI, or there is no interactive desktop).</summary>
+    public static uint Send(params INPUT[] inputs)
     {
-        if (inputs.Length == 0) return;
-        User32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        if (inputs.Length == 0) return 0;
+        return User32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+    }
+
+    /// <summary>A shortcut as one batch: every key down in order, then every key up in reverse order.</summary>
+    public static INPUT[] BuildShortcutInputs(ushort[] vkCodes)
+    {
+        var inputs = new INPUT[vkCodes.Length * 2];
+        var idx = 0;
+        foreach (var vk in vkCodes)
+            inputs[idx++] = Key(vk, keyUp: false);
+        for (var i = vkCodes.Length - 1; i >= 0; i--)
+            inputs[idx++] = Key(vkCodes[i], keyUp: true);
+        return inputs;
+    }
+
+    /// <summary>
+    /// The keys of a <see cref="BuildShortcutInputs"/> batch that are still held down after only
+    /// <paramref name="sent"/> of its events were inserted, in release order (last pressed first).
+    /// </summary>
+    public static ushort[] KeysStillDown(ushort[] vkCodes, uint sent)
+    {
+        var downs = (int)Math.Min(sent, (uint)vkCodes.Length);
+        var ups = (int)Math.Max(0, (long)sent - vkCodes.Length); // ups release from the last key backwards
+        return vkCodes[..Math.Max(0, downs - ups)].Reverse().ToArray();
     }
 
     public static void Click(uint downFlag, uint upFlag) => Send(Mouse(downFlag), Mouse(upFlag));
