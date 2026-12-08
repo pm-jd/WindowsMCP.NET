@@ -49,6 +49,7 @@ public class ToolSchemaTests(McpToolsFixture fixture)
     [InlineData("Process")]
     [InlineData("Registry")]
     [InlineData("App")]
+    [InlineData("DisplayInventory")]
     public void FormatParameter_IsMarkdownOrJson(string tool)
     {
         Assert.Equal(["json", "markdown"], EnumValues(Prop(tool, "format")).OrderBy(v => v));
@@ -61,6 +62,8 @@ public class ToolSchemaTests(McpToolsFixture fixture)
     [InlineData("Move", "loc")]
     [InlineData("App", "window_loc")]
     [InlineData("App", "window_size")]
+    [InlineData("Screenshot", "region")]
+    [InlineData("Snapshot", "region")]
     public void CoordinateParameters_AreIntegerArrays(string tool, string param)
     {
         var prop = Prop(tool, param);

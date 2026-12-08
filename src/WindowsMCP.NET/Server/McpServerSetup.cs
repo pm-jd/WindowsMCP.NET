@@ -41,6 +41,7 @@ public static class McpServerSetup
         - Batch UI steps with Perform (click, type, shortcut, scroll, move, wait in one call). It returns per-step results plus a screenshot.
         - For precise UI work call Observe (compact state of the foreground app with stable element ids) and pass ids as "element" to Click/Type/Perform; results report effect=changed/unchanged.
         - To wait for the UI (a dialog, a text, an element becoming enabled, the window settling) call WaitFor instead of repeated Wait + Screenshot/Observe: it checks on the server and returns as soon as the condition holds, or [TIMEOUT after Ns] with the last state.
+        - Screenshot/Snapshot capture the primary display; pass display=<index> for another or region=[left, top, right, bottom] for just the area that matters (fewer tokens). DisplayInventory lists the displays with bounds, work area and DPI. An image not starting at screen (0, 0) comes with a note giving its screen area.
         - Focus or start an application with App(mode="ensure", name="<process name>"); App(mode="status") only checks. No screenshot round-trip needed.
         - List tools (FileSystem list/search, Process list, Registry list) paginate with offset/limit and report has_more/next_offset. Pass format="json" for machine-readable output.
         - Prefer the FileSystem/Registry/Process tools over PowerShell for simple operations. PowerShell returns up to 30,000 characters by default (max_output, up to 1,000,000), keeping the beginning and the end.
