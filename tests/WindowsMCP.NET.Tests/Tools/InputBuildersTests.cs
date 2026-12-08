@@ -54,6 +54,28 @@ public class InputBuildersTests
     }
 
     [Fact]
+    public void BuildShortcutInputs_PressesInOrderAndReleasesInReverse()
+    {
+        var inputs = InputFactory.BuildShortcutInputs([0x11, 0x10, 0x53]);
+
+        Assert.Equal(
+            new (ushort, bool)[] { (0x11, false), (0x10, false), (0x53, false), (0x53, true), (0x10, true), (0x11, true) },
+            inputs.Select(i => (i.U.ki.wVk, (i.U.ki.dwFlags & User32.KEYEVENTF_KEYUP) != 0)).ToArray());
+    }
+
+    [Theory]
+    [InlineData(0u, new ushort[0])]                      // nothing inserted: nothing pressed
+    [InlineData(1u, new ushort[] { 0x11 })]              // ctrl down only
+    [InlineData(3u, new ushort[] { 0x53, 0x10, 0x11 })]  // all down, none up: release last pressed first
+    [InlineData(4u, new ushort[] { 0x10, 0x11 })]        // s released
+    [InlineData(5u, new ushort[] { 0x11 })]              // s and shift released
+    [InlineData(6u, new ushort[0])]                      // complete
+    public void KeysStillDown_AfterPartialSend_AreTheKeysWhoseUpWasNotSent(uint sent, ushort[] expected)
+    {
+        Assert.Equal(expected, InputFactory.KeysStillDown([0x11, 0x10, 0x53], sent));
+    }
+
+    [Fact]
     public void BuildTextInputs_Tab_BecomesTabKeystroke()
     {
         var inputs = InputFactory.BuildTextInputs("\t");

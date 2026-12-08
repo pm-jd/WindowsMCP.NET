@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Text;
 using ModelContextProtocol.Server;
 using WindowsMcpNet.Native;
@@ -311,17 +312,22 @@ public static class InputTools
         try
         {
             var vkCodes = ParseShortcut(shortcut);
+            var inputs = InputFactory.BuildShortcutInputs(vkCodes);
 
-            // Press all keys down, then release all in reverse order
-            var inputs = new INPUT[vkCodes.Length * 2];
-            var idx = 0;
-            foreach (var vk in vkCodes)
-                inputs[idx++] = InputFactory.Key(vk, keyUp: false);
-            for (var i = vkCodes.Length - 1; i >= 0; i--)
-                inputs[idx++] = InputFactory.Key(vkCodes[i], keyUp: true);
+            var sent = InputFactory.Send(inputs);
+            if (sent == inputs.Length)
+                return $"Sent shortcut: {shortcut}";
 
-            InputFactory.Send(inputs);
-            return $"Sent shortcut: {shortcut}";
+            // Fewer events inserted than given: keys whose down went through but whose up did not would stay
+            // pressed for the whole session — release them before reporting the failure.
+            var error = Marshal.GetLastPInvokeError();
+            var stuck = InputFactory.KeysStillDown(vkCodes, sent);
+            if (stuck.Length > 0)
+                InputFactory.Send(stuck.Select(vk => InputFactory.Key(vk, keyUp: true)).ToArray());
+            throw new InvalidOperationException(
+                $"SendInput inserted {sent} of {inputs.Length} key events for '{shortcut}' (Win32 error {error})" +
+                (stuck.Length > 0 ? $"; the {stuck.Length} key(s) left pressed were released again" : "") +
+                ". The input may be blocked (the foreground window belongs to a process with higher rights) or there is no interactive desktop.");
         }
         catch (Exception ex)
         {

@@ -20,7 +20,7 @@ internal static partial class User32
     internal const int SM_CXVIRTUALSCREEN = 78;
     internal const int SM_CYVIRTUALSCREEN = 79;
 
-    [LibraryImport("user32.dll")]
+    [LibraryImport("user32.dll", SetLastError = true)]
     internal static partial uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
     [LibraryImport("user32.dll")]
