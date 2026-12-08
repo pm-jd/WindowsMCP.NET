@@ -27,11 +27,15 @@ public class ProcessGuardTests
     }
 
     [Theory]
-    [InlineData(4242, "notepad")]
-    [InlineData(4243, "chrome")]
-    [InlineData(4244, "powershell")]
-    public void IsProtected_OrdinaryProcesses_ReturnsFalse(int pid, string name)
+    [InlineData("notepad")]
+    [InlineData("chrome")]
+    [InlineData("powershell")]
+    public void IsProtected_OrdinaryProcesses_ReturnsFalse(string name)
     {
+        // Never a fixed pid: the test host itself is protected, and on CI it once ran as pid 4244.
+        // Windows pids are multiples of 4, so this one belongs to no process — least of all the test host.
+        var pid = Environment.ProcessId + 1;
+
         Assert.False(ProcessGuard.IsProtected(pid, name));
     }
 
