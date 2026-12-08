@@ -65,9 +65,13 @@ internal static partial class User32
     [LibraryImport("user32.dll")]
     internal static partial uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
 
-    [LibraryImport("user32.dll")]
+    [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool OpenClipboard(nint hWndNewOwner);
+
+    /// <summary>The window that has the clipboard open, or 0 (none, or opened without a window).</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetOpenClipboardWindow();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

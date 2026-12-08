@@ -29,10 +29,68 @@ public static class ClipboardTools
         }
     }
 
+    internal const int OpenAttempts = 10;
+    internal static readonly TimeSpan OpenRetryDelay = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
+    /// Runs <paramref name="attempt"/> up to <paramref name="attempts"/> times, sleeping <paramref name="delay"/>
+    /// between tries; true as soon as one succeeds.
+    /// </summary>
+    internal static bool TryWithRetry(Func<bool> attempt, int attempts, TimeSpan delay, Action<TimeSpan> sleep)
+    {
+        for (var i = 1; ; i++)
+        {
+            if (attempt())
+                return true;
+            if (i >= attempts)
+                return false;
+            sleep(delay);
+        }
+    }
+
+    /// <summary>
+    /// <c>OpenClipboard</c> fails while another process has the clipboard open — usually for a few milliseconds
+    /// (clipboard managers, RDP clipboard sync). Tries <see cref="OpenAttempts"/> times
+    /// <see cref="OpenRetryDelay"/> apart, then gives up naming the holder where it can be found.
+    /// </summary>
+    private static void OpenClipboardWithRetry()
+    {
+        var lastError = 0;
+        if (TryWithRetry(() =>
+            {
+                if (User32.OpenClipboard(nint.Zero))
+                    return true;
+                lastError = Marshal.GetLastPInvokeError();
+                return false;
+            }, OpenAttempts, OpenRetryDelay, Thread.Sleep))
+            return;
+
+        var waited = (int)(OpenRetryDelay.TotalMilliseconds * (OpenAttempts - 1));
+        throw new InvalidOperationException(
+            $"The clipboard is in use by another process{DescribeClipboardHolder()}: OpenClipboard failed {OpenAttempts} times " +
+            $"within {waited} ms (Win32 error {lastError}). Try again.");
+    }
+
+    private static string DescribeClipboardHolder()
+    {
+        try
+        {
+            var hwnd = User32.GetOpenClipboardWindow();
+            if (hwnd == nint.Zero)
+                return "";
+            User32.GetWindowThreadProcessId(hwnd, out var pid);
+            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+            return $" ({process.ProcessName}, PID {pid})";
+        }
+        catch (Exception)
+        {
+            return ""; // the holder is only a hint; it may have exited meanwhile
+        }
+    }
+
     private static string ClipboardGet()
     {
-        if (!User32.OpenClipboard(nint.Zero))
-            throw new InvalidOperationException("Failed to open clipboard.");
+        OpenClipboardWithRetry();
 
         try
         {
@@ -64,8 +122,7 @@ public static class ClipboardTools
         if (text is null)
             throw new ArgumentException("'text' is required for mode=set.");
 
-        if (!User32.OpenClipboard(nint.Zero))
-            throw new InvalidOperationException("Failed to open clipboard.");
+        OpenClipboardWithRetry();
 
         try
         {
