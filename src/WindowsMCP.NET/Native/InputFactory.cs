@@ -10,8 +10,9 @@ internal static class InputFactory
 {
     private const ushort VK_TAB = 0x09;
     private const ushort VK_RETURN = 0x0D;
-    private const ushort VK_CONTROL = 0x11;
-    private const ushort VK_A = 0x41;
+    private const ushort VK_SHIFT = 0x10;
+    private const ushort VK_END = 0x23;
+    private const ushort VK_HOME = 0x24;
     private const ushort VK_DELETE = 0x2E;
 
     public static INPUT Mouse(uint flags) => new()
@@ -20,7 +21,9 @@ internal static class InputFactory
         U = new INPUT_UNION { mi = new MOUSEINPUT { dwFlags = flags } },
     };
 
-    public static INPUT Key(ushort vk, bool keyUp) => new()
+    /// <param name="extended">Mark the key as one of the extended keys (Home, End, Delete, arrows, … of the
+    /// navigation block), so it is not taken for its number-pad twin.</param>
+    public static INPUT Key(ushort vk, bool keyUp, bool extended = false) => new()
     {
         Type = User32.INPUT_KEYBOARD,
         U = new INPUT_UNION
@@ -29,7 +32,7 @@ internal static class InputFactory
             {
                 wVk = vk,
                 wScan = 0,
-                dwFlags = keyUp ? User32.KEYEVENTF_KEYUP : 0,
+                dwFlags = (keyUp ? User32.KEYEVENTF_KEYUP : 0) | (extended ? User32.KEYEVENTF_EXTENDEDKEY : 0),
             },
         },
     };
@@ -96,17 +99,24 @@ internal static class InputFactory
         Click(User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP);
     }
 
-    /// <summary>Ctrl+A, Delete — the "clear" idiom sent before typing when <c>clear</c> is requested.</summary>
-    public static void SelectAllAndDelete()
-    {
-        Send(
-            Key(VK_CONTROL, keyUp: false),
-            Key(VK_A, keyUp: false),
-            Key(VK_A, keyUp: true),
-            Key(VK_CONTROL, keyUp: true),
-            Key(VK_DELETE, keyUp: false),
-            Key(VK_DELETE, keyUp: true));
-    }
+    /// <summary>
+    /// Home, Shift+End, Delete — the "clear" sent before typing when <c>clear</c> is requested. Not Ctrl+A:
+    /// many applications (data grids among them) take Ctrl+A as "select all records". In a multi-line field
+    /// this clears only the line the caret is on.
+    /// </summary>
+    public static INPUT[] BuildClearLineInputs() =>
+    [
+        Key(VK_HOME, keyUp: false, extended: true),
+        Key(VK_HOME, keyUp: true, extended: true),
+        Key(VK_SHIFT, keyUp: false),
+        Key(VK_END, keyUp: false, extended: true),
+        Key(VK_END, keyUp: true, extended: true),
+        Key(VK_SHIFT, keyUp: true),
+        Key(VK_DELETE, keyUp: false, extended: true),
+        Key(VK_DELETE, keyUp: true, extended: true),
+    ];
+
+    public static void ClearLine() => Send(BuildClearLineInputs());
 
     /// <summary>A single Enter keystroke — sent after typing when <c>press_enter</c> is requested.</summary>
     public static void PressEnter() => Send(Key(VK_RETURN, keyUp: false), Key(VK_RETURN, keyUp: true));
