@@ -67,3 +67,12 @@ public enum ObserveScope { Foreground, Process, Desktop }
 
 [JsonConverter(typeof(SnakeCaseEnumConverter<ActionMethod>))]
 public enum ActionMethod { Auto, Pattern, Mouse }
+
+[JsonConverter(typeof(SnakeCaseEnumConverter<WaitCondition>))]
+public enum WaitCondition
+{
+    TextExists, TextGone,
+    WindowExists, WindowGone, ActiveWindow,
+    ElementExists, ElementGone, ElementEnabled, FocusedElement,
+    Changed, Idle,
+}
