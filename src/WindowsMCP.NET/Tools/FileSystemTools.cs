@@ -202,6 +202,7 @@ public static class FileSystemTools
         }
         if (Directory.Exists(path))
         {
+            UnlinkDirectoryLinks(new DirectoryInfo(path));
             try
             {
                 Directory.Delete(path, recursive: true);
@@ -217,6 +218,27 @@ public static class FileSystemTools
             return $"Deleted directory: {path}";
         }
         return $"Path not found: {path}";
+    }
+
+    /// <summary>Removes every directory link (junction, directory symbolic link) below <paramref name="dir"/> as a
+    /// link, without entering it. A recursive <see cref="Directory.Delete(string, bool)"/> failed on a tree with a
+    /// junction with "The parameter is incorrect : 'link'" on the GitHub windows-latest runner (not on the
+    /// developer machine) — the runtime calls <c>DeleteVolumeMountPoint</c> on a junction before removing it, and
+    /// that call reports the error on some Windows versions; a non-recursive delete is a plain
+    /// <c>RemoveDirectory</c>, which removes only the link and never touches its target.</summary>
+    private static void UnlinkDirectoryLinks(DirectoryInfo dir)
+    {
+        if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            return; // the path itself is a link: Directory.Delete removes only the link
+
+        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        foreach (var sub in dir.EnumerateDirectories("*", options))
+        {
+            if (sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                sub.Delete(); // non-recursive: RemoveDirectory on the link itself
+            else
+                UnlinkDirectoryLinks(sub);
+        }
     }
 
     /// <summary>Clears <see cref="FileAttributes.ReadOnly"/> on <paramref name="dir"/> and everything below it.
