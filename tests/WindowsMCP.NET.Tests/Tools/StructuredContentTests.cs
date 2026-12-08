@@ -30,7 +30,7 @@ public class StructuredContentTests : IDisposable
 
         Assert.NotNull(result.StructuredContent);
         Assert.Equal(2, result.StructuredContent!.Value.GetProperty("count").GetInt32());
-        Assert.Equal(2, JsonDocument.Parse(result.Text()).RootElement.GetProperty("count").GetInt32());
+        Assert.Equal(2, JsonElement.Parse(result.Text()).GetProperty("count").GetInt32());
         Assert.NotEqual(true, result.IsError);
     }
 

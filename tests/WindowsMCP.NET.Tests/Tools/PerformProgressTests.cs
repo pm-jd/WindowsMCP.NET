@@ -22,7 +22,7 @@ public class PerformProgressTests
     [Fact]
     public async Task Perform_ReportsProgressAfterEachStep()
     {
-        var steps = JsonDocument.Parse("""[{"action":"wait","duration":0},{"action":"wait","duration":0},{"action":"wait","duration":0}]""").RootElement;
+        var steps = JsonElement.Parse("""[{"action":"wait","duration":0},{"action":"wait","duration":0},{"action":"wait","duration":0}]""");
         var recorder = new Recorder();
 
         await PerformTools.Perform(null!, null!, null!, null!, null!, steps, snapshot_after: false, delay_between_ms: 0,
@@ -36,7 +36,7 @@ public class PerformProgressTests
     [Fact]
     public async Task Perform_WithoutProgressSink_StillRuns()
     {
-        var steps = JsonDocument.Parse("""[{"action":"wait","duration":0}]""").RootElement;
+        var steps = JsonElement.Parse("""[{"action":"wait","duration":0}]""");
 
         var result = await PerformTools.Perform(null!, null!, null!, null!, null!, steps, snapshot_after: false,
             ct: TestContext.Current.CancellationToken);

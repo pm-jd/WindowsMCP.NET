@@ -47,7 +47,7 @@ public class CancellationTests
     public async Task Perform_CancelledToken_StopsChainAndThrows()
     {
         // wait-only steps never touch the UI services, so they can be null here.
-        var steps = JsonDocument.Parse("""[{"action":"wait","duration":5},{"action":"wait","duration":5}]""").RootElement;
+        var steps = JsonElement.Parse("""[{"action":"wait","duration":5},{"action":"wait","duration":5}]""");
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
         var sw = Stopwatch.StartNew();
 

@@ -21,7 +21,7 @@ public class PerformStallTests(McpToolsFixture fixture)
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement;
+    private static JsonElement Json(string json) => JsonElement.Parse(json);
 
     private static async Task<string> RunPerform(string stepsJson, bool stopOnError = true)
     {
