@@ -8,7 +8,7 @@ Windows desktop automation MCP server for Claude Code. Provides 21 tools for UI 
 # Build (use Release — Debug exe may be locked by running instance)
 dotnet build src/WindowsMCP.NET -c Release
 
-# Unit tests (639 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
+# Unit tests (675 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
 # filter with --filter-trait / --filter-not-trait "Category=..." instead of the old --filter syntax.
 dotnet test tests/WindowsMCP.NET.Tests -c Release -v q
 
@@ -52,19 +52,19 @@ dotnet publish src/WindowsMCP.NET -c Release -r win-x64 -p:GitHubPat=<token> -o 
 | **Snapshot** | Capture screenshot + build UI element tree with numbered labels |
 | **Screenshot** | Fast screenshot without rebuilding UI tree |
 | **Click** | Click at coordinates, a labeled UI element or an `Observe` element id (`element`; `method=auto`: mouse first for buttons/links/plain menu items, UIA pattern first for the rest; reports `effect`) |
-| **Type** | Type text with optional target click or `Observe` element id (`element`; value-verified, a password field reports `not_verified`); `\n` is sent as Enter, `\t` as Tab. With `element`, `clear=false` (default) appends to the field's value — the result then says `Appended … — now '…'`; a `value_mismatch` says `(field shows '…', expected '…')` |
-| **Shortcut** | Send keyboard shortcuts (ctrl+c, alt+f4, win+printscreen, ctrl++ for the plus key; see `InputTools.ParseShortcut`) |
+| **Type** | Type text with optional target click or `Observe` element id (`element`; value-verified, a password field reports `not_verified`); `\n` is sent as Enter, `\t` as Tab. With `element`, `clear=false` (default) appends to the field's value — the result then says `Appended … — now '…'`; a `value_mismatch` says `(field shows '…', expected '…')`. `clear` by keyboard sends Home, Shift+End, Delete (`InputFactory.ClearLine`), never Ctrl+A — grids (MCS) take Ctrl+A as "select all records"; in a multi-line field only the caret's line is cleared |
+| **Shortcut** | Send keyboard shortcuts (ctrl+c, alt+f4, win+printscreen, ctrl++ for the plus key; see `InputTools.ParseShortcut`). When `SendInput` inserts fewer events than given (UIPI, no interactive desktop) it returns `[ERROR]` and first releases the keys left pressed (`InputFactory.KeysStillDown`) |
 | **Scroll** | Scroll mouse wheel |
 | **Move** | Move cursor, optional drag |
 | **Wait** | Pause execution (max 10s) |
 | **MultiSelect** | Click multiple UI elements (labels or element ids) sequentially |
 | **MultiEdit** | Fill multiple form fields (labels or element ids) |
-| **FileSystem** | File ops: read, write, copy, move, delete, list, search, info, read_base64, write_base64. `list/search/info` support `format=json` and `offset/limit` pagination (default limit 200) |
-| **PowerShell** | Execute PowerShell commands |
+| **FileSystem** | File ops: read, write, copy, move, delete, list, search, info, read_base64, write_base64. `list/search/info` support `format=json` and `offset/limit` pagination (default limit 200). `delete` of a directory clears read-only attributes and retries once when `Directory.Delete` refuses; junctions/symlinks are neither changed nor entered, so only the link goes |
+| **PowerShell** | Execute PowerShell commands (Windows PowerShell 5.1). The command gets `$ProgressPreference='SilentlyContinue'` in front (not before `using`/`#requires`/`[CmdletBinding()]`/`param()`); CLIXML on stderr becomes plain text — errors as text, warning/verbose/debug with their prefix, progress dropped (`PowerShellOutput.CleanStderr`). `max_output` (default 30,000, max 1,000,000) keeps beginning and end with `[… n characters omitted …]` (`HeadTailBuffer`, `ToolHelpers.KeepHeadAndTail`); stderr keeps up to half. `timeout` max 600 s: `[TIMEOUT after Ns]` first vs. `[ExitCode=n]` last |
 | **Process** | List or kill processes. `list` supports `format=json`, `offset/limit/has_more` pagination. `kill` refuses PID 0/4, the server itself and critical system processes (`ProcessGuard`) |
 | **Registry** | Read/write/delete/list Windows registry. `get/list` support `format=json`; `list` paginates per section (subkeys+values, default limit 200) |
 | **App** | Launch, focus, check, or resize windows. Modes: launch, ensure, status, switch, resize. `status` supports `format=json` returning all matches |
-| **Clipboard** | Get or set clipboard text |
+| **Clipboard** | Get or set clipboard text. `OpenClipboard` is retried 10 × 50 ms while another process holds the clipboard, then the error names the holder |
 | **Notification** | Show Windows toast notifications (title/message passed via env vars — injection-safe) |
 | **Scrape** | Fetch URL and convert HTML to Markdown |
 
