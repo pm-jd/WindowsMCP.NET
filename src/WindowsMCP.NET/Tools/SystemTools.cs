@@ -12,17 +12,23 @@ namespace WindowsMcpNet.Tools;
 public static class SystemTools
 {
     [McpServerTool(Name = "PowerShell", Destructive = true, OpenWorld = true, ReadOnly = false)]
-    [Description("Execute a PowerShell command on the remote machine.")]
+    [Description("Execute a PowerShell command (Windows PowerShell 5.1) on the remote machine. Progress output is suppressed; " +
+                 "errors and warnings written to stderr come back as plain text after a [stderr] line. " +
+                 "A non-zero exit code ends the result with [ExitCode=n]; a command stopped by the timeout starts it with [TIMEOUT after Ns].")]
     public static async Task<string> PowerShell(
         [Description("PowerShell command or script to execute")] string command,
-        [Description("Timeout in seconds (default 30, max 120)")] int timeout = 30,
+        [Description("Timeout in seconds (default 30, max 600). When it expires the process tree is killed and the output so far is returned " +
+                     "after [TIMEOUT after Ns]")] int timeout = 30,
+        [Description("Maximum characters of output returned (default 30,000, min 1,000, max 1,000,000). Longer output keeps its beginning and its end " +
+                     "with a line '[… n characters omitted …]' between them; stderr keeps up to half of the budget")] int max_output = DefaultMaxOutput,
         CancellationToken ct = default)
     {
         try
         {
-            timeout = Math.Clamp(timeout, 1, 120);
+            timeout = Math.Clamp(timeout, 1, MaxTimeoutSeconds);
+            max_output = Math.Clamp(max_output, 1_000, ToolHelpers.MaxOutputChars);
 
-            var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(command));
+            var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(PowerShellOutput.PrepareCommand(command)));
             var psi = new System.Diagnostics.ProcessStartInfo
             {
                 FileName = "powershell.exe",
@@ -34,21 +40,12 @@ public static class SystemTools
             };
 
             using var proc = new System.Diagnostics.Process { StartInfo = psi };
-            var stdout = new StringBuilder();
-            var stderr = new StringBuilder();
-            var truncated = false;
-
-            // Cap accumulated output so a chatty command cannot exhaust memory or flood the MCP response.
-            proc.OutputDataReceived += (_, e) =>
-            {
-                if (e.Data is not null && !ToolHelpers.AppendCapped(stdout, e.Data, ToolHelpers.MaxOutputChars))
-                    truncated = true;
-            };
-            proc.ErrorDataReceived += (_, e) =>
-            {
-                if (e.Data is not null && !ToolHelpers.AppendCapped(stderr, e.Data, ToolHelpers.MaxOutputChars))
-                    truncated = true;
-            };
+            // Bounded buffers keep beginning and end, so a chatty command cannot exhaust memory and the end
+            // of a long log survives. stderr gets the full limit: its CLIXML shrinks a lot once cleaned.
+            var stdout = new HeadTailBuffer(max_output);
+            var stderr = new HeadTailBuffer(ToolHelpers.MaxOutputChars);
+            proc.OutputDataReceived += (_, e) => { if (e.Data is not null) stdout.AppendLine(e.Data); };
+            proc.ErrorDataReceived += (_, e) => { if (e.Data is not null) stderr.AppendLine(e.Data); };
 
             proc.Start();
             proc.BeginOutputReadLine();
@@ -66,23 +63,13 @@ public static class SystemTools
                 proc.Kill(entireProcessTree: true);
                 if (ct.IsCancellationRequested)
                     throw;
-                var marker = truncated ? ToolHelpers.TruncationMarker(ToolHelpers.MaxOutputChars) : "";
-                return $"[TIMEOUT after {timeout}s]\n{stdout}{stderr}{marker}";
+                proc.WaitForExit(2000); // let the output handlers drain before the buffers are read
+                var partial = FormatPowerShellOutput(stdout, stderr, max_output, exitCode: null);
+                return $"[TIMEOUT after {timeout}s]" + (partial.Length > 0 ? "\n" + partial : "");
             }
 
-            var result = new StringBuilder();
-            if (stdout.Length > 0) result.Append(stdout);
-            if (stderr.Length > 0)
-            {
-                if (result.Length > 0) result.AppendLine();
-                result.Append("[stderr]\n").Append(stderr);
-            }
-            if (proc.ExitCode != 0)
-                result.AppendLine($"[ExitCode={proc.ExitCode}]");
-            if (truncated)
-                result.Append(ToolHelpers.TruncationMarker(ToolHelpers.MaxOutputChars));
-
-            return result.Length > 0 ? result.ToString().TrimEnd() : "(no output)";
+            var output = FormatPowerShellOutput(stdout, stderr, max_output, proc.ExitCode);
+            return output.Length > 0 ? output : "(no output)";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -92,6 +79,30 @@ public static class SystemTools
         {
             return $"[ERROR] {ex.GetType().Name}: {ex.Message}";
         }
+    }
+
+    internal const int DefaultMaxOutput = 30_000;
+    internal const int MaxTimeoutSeconds = 600;
+
+    /// <summary>stdout, then the cleaned stderr after a <c>[stderr]</c> line, then <c>[ExitCode=n]</c> when it is not 0 —
+    /// together within <paramref name="maxChars"/> (see <see cref="PowerShellOutput.SplitBudget"/>).</summary>
+    internal static string FormatPowerShellOutput(HeadTailBuffer stdout, HeadTailBuffer stderr, int maxChars, int? exitCode)
+    {
+        var cleanStderr = PowerShellOutput.CleanStderr(stderr.ToString());
+        var (stdoutBudget, stderrBudget) = PowerShellOutput.SplitBudget(stdout.TotalChars, cleanStderr.Length, maxChars);
+
+        var result = new StringBuilder(stdout.ToString(stdoutBudget).TrimEnd());
+        if (cleanStderr.Length > 0)
+        {
+            if (result.Length > 0) result.Append('\n');
+            result.Append("[stderr]\n").Append(ToolHelpers.KeepHeadAndTail(cleanStderr, stderrBudget));
+        }
+        if (exitCode is { } code and not 0)
+        {
+            if (result.Length > 0) result.Append('\n');
+            result.Append(CultureInfo.InvariantCulture, $"[ExitCode={code}]");
+        }
+        return result.ToString();
     }
 
     [McpServerTool(Name = "Process", Destructive = true, OpenWorld = true, ReadOnly = false)]
