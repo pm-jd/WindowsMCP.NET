@@ -202,10 +202,41 @@ public static class FileSystemTools
         }
         if (Directory.Exists(path))
         {
-            Directory.Delete(path, recursive: true);
+            try
+            {
+                Directory.Delete(path, recursive: true);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Directory.Delete does not remove read-only files or directories: clear the
+                // attribute and try once more. Only after a failure, so a delete that fails for
+                // another reason (a file in use) does not leave the attributes changed.
+                ClearReadOnly(new DirectoryInfo(path));
+                Directory.Delete(path, recursive: true);
+            }
             return $"Deleted directory: {path}";
         }
         return $"Path not found: {path}";
+    }
+
+    /// <summary>Clears <see cref="FileAttributes.ReadOnly"/> on <paramref name="dir"/> and everything below it.
+    /// A reparse point (junction, symbolic link) is neither changed nor entered, so the link's target is never
+    /// touched — <see cref="Directory.Delete(string, bool)"/> removes only the link itself.</summary>
+    private static void ClearReadOnly(DirectoryInfo dir)
+    {
+        if (dir.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            return;
+        if (dir.Attributes.HasFlag(FileAttributes.ReadOnly))
+            dir.Attributes &= ~FileAttributes.ReadOnly;
+
+        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        foreach (var entry in dir.EnumerateFileSystemInfos("*", options))
+        {
+            if (entry is DirectoryInfo sub)
+                ClearReadOnly(sub);
+            else if (entry.Attributes.HasFlag(FileAttributes.ReadOnly) && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                entry.Attributes &= ~FileAttributes.ReadOnly;
+        }
     }
 
     private static CallToolResult ListDirectory(string path, string? pattern, bool recursive,
