@@ -14,7 +14,8 @@ public static partial class PowerShellOutput
 {
     public const string ClixmlMarker = "#< CLIXML";
 
-    private const string SilenceProgress = "$ProgressPreference='SilentlyContinue'\n";
+    private const string SilenceProgressLine = "$ProgressPreference='SilentlyContinue'";
+    private const string SilenceProgress = SilenceProgressLine + "\n";
 
     /// <summary>
     /// The command with <c>$ProgressPreference='SilentlyContinue'</c> in front, so progress records
@@ -29,7 +30,8 @@ public static partial class PowerShellOutput
     /// stderr as readable text: <c>#&lt; CLIXML</c> marker lines are dropped; in serialized lines
     /// (<c>&lt;Objs …&gt;</c>) error records become their plain text, warning/verbose/debug records a
     /// <c>WARNING: </c>/<c>VERBOSE: </c>/<c>DEBUG: </c> line, and progress records are discarded; every
-    /// other line (written directly to stderr) is kept as it is, wherever it stands.
+    /// other line (written directly to stderr) is kept as it is, wherever it stands. The progress prefix
+    /// <see cref="PrepareCommand"/> added is taken out of the script text that error records quote.
     /// </summary>
     public static string CleanStderr(string stderr)
     {
@@ -97,8 +99,12 @@ public static partial class PowerShellOutput
     /// <summary>XML entities first, then the <c>_xHHHH_</c> escapes PowerShell uses for control characters.</summary>
     private static string Decode(string s) => XmlConvert.DecodeName(WebUtility.HtmlDecode(s));
 
+    /// <summary>Trailing blanks off every line, and without the <see cref="SilenceProgress"/> line: an error record
+    /// from the top level of the command echoes the whole script, prefix included.</summary>
     private static string TrimLineEnds(string text) =>
-        string.Join('\n', text.Split('\n').Select(l => l.TrimEnd())).Trim('\n');
+        string.Join('\n', text.Split('\n')
+            .Select(l => l.TrimEnd())
+            .Where(l => l != SilenceProgressLine)).Trim('\n');
 
     // A stream record is an <S S="Error|warning|…"> directly under <Objs>; the strings inside a progress
     // <Obj> carry N="…" instead of S="…", so they never match.
