@@ -13,31 +13,31 @@ public static class ToolHelpers
 {
     public const int DefaultListLimit = 200;
 
-    /// <summary>Cap for streamed tool output (PowerShell stdout/stderr); mirrors the FileSystem 1 MB read limit.</summary>
+    /// <summary>Upper limit for streamed tool output (PowerShell <c>max_output</c>); mirrors the FileSystem 1 MB read limit.</summary>
     public const int MaxOutputChars = 1_000_000;
 
     /// <summary>
-    /// Appends <paramref name="line"/> plus a newline while the builder stays within <paramref name="maxChars"/>.
-    /// Returns false once the cap is reached (the line is cut at the cap); callers then append
-    /// <see cref="TruncationMarker"/> so the client knows output was dropped.
+    /// <paramref name="text"/> unchanged when it fits in <paramref name="maxChars"/>; otherwise its first half and
+    /// its last half of the budget with <see cref="OmissionMarker"/> between them. A surrogate pair is never split.
     /// </summary>
-    public static bool AppendCapped(StringBuilder sb, string line, int maxChars)
+    public static string KeepHeadAndTail(string text, int maxChars)
     {
-        var remaining = maxChars - sb.Length;
-        if (remaining <= 0) return false;
+        if (text.Length <= maxChars)
+            return text;
 
-        if (line.Length >= remaining)
-        {
-            sb.Append(line, 0, remaining);
-            return false;
-        }
+        var head = maxChars / 2;
+        if (head > 0 && char.IsHighSurrogate(text[head - 1]))
+            head--;
+        var tailStart = text.Length - (maxChars - maxChars / 2);
+        if (tailStart < text.Length && char.IsLowSurrogate(text[tailStart]))
+            tailStart++;
 
-        sb.AppendLine(line);
-        return true;
+        return text[..head] + OmissionMarker(tailStart - head) + text[tailStart..];
     }
 
-    public static string TruncationMarker(int maxChars) =>
-        $"\n[Output truncated at {maxChars.ToString("N0", CultureInfo.InvariantCulture)} characters]";
+    /// <summary>The line put where output was left out, e.g. <c>[… 12,345 characters omitted …]</c>.</summary>
+    public static string OmissionMarker(long omittedChars) =>
+        $"\n[… {omittedChars.ToString("N0", CultureInfo.InvariantCulture)} characters omitted …]\n";
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {

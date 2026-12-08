@@ -42,7 +42,7 @@ public static class McpServerSetup
         - For precise UI work call Observe (compact state of the foreground app with stable element ids) and pass ids as "element" to Click/Type/Perform; results report effect=changed/unchanged.
         - Focus or start an application with App(mode="ensure", name="<process name>"); App(mode="status") only checks. No screenshot round-trip needed.
         - List tools (FileSystem list/search, Process list, Registry list) paginate with offset/limit and report has_more/next_offset. Pass format="json" for machine-readable output.
-        - Prefer the FileSystem/Registry/Process tools over PowerShell for simple operations. PowerShell output is capped at 1,000,000 characters.
+        - Prefer the FileSystem/Registry/Process tools over PowerShell for simple operations. PowerShell returns up to 30,000 characters by default (max_output, up to 1,000,000), keeping the beginning and the end.
         - Failures return isError=true with text starting "[ERROR] <ExceptionType>: <message>".
         """;
 
