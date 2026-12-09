@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using WindowsMcpNet.Tools;
+using WindowsMcpNet.Services;
 using Xunit;
 
 namespace WindowsMcpNet.Tests.Tools;
@@ -52,7 +53,7 @@ public class CancellationTests
         var sw = Stopwatch.StartNew();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => PerformTools.Perform(null!, null!, null!, null!, null!, steps, snapshot_after: false, ct: cts.Token));
+            () => PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, null!, steps, snapshot_after: false, ct: cts.Token));
 
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), $"took {sw.Elapsed}");
     }

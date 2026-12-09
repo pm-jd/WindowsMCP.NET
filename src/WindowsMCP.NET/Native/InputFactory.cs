@@ -6,6 +6,13 @@ namespace WindowsMcpNet.Native;
 /// Builds and sends <c>SendInput</c> records. Shared by every tool that synthesises mouse or
 /// keyboard input so the INPUT layout and the text-to-keystroke rules live in one place.
 /// </summary>
+/// <summary>The value every event the server sends carries in <c>dwExtraInfo</c> ("WMCP"), so the low-level
+/// hooks tell the server's own input apart from the person's.</summary>
+internal static class InputTag
+{
+    public const nuint Value = 0x574D4350;
+}
+
 internal static class InputFactory
 {
     private const ushort VK_TAB = 0x09;
@@ -18,7 +25,7 @@ internal static class InputFactory
     public static INPUT Mouse(uint flags) => new()
     {
         Type = User32.INPUT_MOUSE,
-        U = new INPUT_UNION { mi = new MOUSEINPUT { dwFlags = flags } },
+        U = new INPUT_UNION { mi = new MOUSEINPUT { dwFlags = flags, dwExtraInfo = InputTag.Value } },
     };
 
     /// <param name="extended">Mark the key as one of the extended keys (Home, End, Delete, arrows, … of the
@@ -33,6 +40,7 @@ internal static class InputFactory
                 wVk = vk,
                 wScan = 0,
                 dwFlags = (keyUp ? User32.KEYEVENTF_KEYUP : 0) | (extended ? User32.KEYEVENTF_EXTENDEDKEY : 0),
+                dwExtraInfo = InputTag.Value,
             },
         },
     };
@@ -47,6 +55,7 @@ internal static class InputFactory
                 wVk = 0,
                 wScan = ch,
                 dwFlags = User32.KEYEVENTF_UNICODE | (keyUp ? User32.KEYEVENTF_KEYUP : 0),
+                dwExtraInfo = InputTag.Value,
             },
         },
     };

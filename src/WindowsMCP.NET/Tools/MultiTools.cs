@@ -16,6 +16,7 @@ public static class MultiTools
     [Description("Click multiple UI elements while optionally holding Ctrl, useful for multi-selection in lists/trees. " +
                  "Provide element ids from Observe via 'elements' (takes precedence), element label IDs as an integer array, or coordinate pairs as an array of [x,y] arrays.")]
     public static string MultiSelect(
+        ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
@@ -28,6 +29,7 @@ public static class MultiTools
     {
         try
         {
+            control.Enter();
             if (elements is { Length: > 0 })
             {
                 var resolved = elements
@@ -75,6 +77,7 @@ public static class MultiTools
                  "or label-text pairs via labels ([[label,text],[label,text],...]). " +
                  "With element ids from Observe, use 'elements' ([[id,text],...]); it takes precedence and sets each value directly where possible.")]
     public static string MultiEdit(
+        ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
@@ -86,6 +89,7 @@ public static class MultiTools
     {
         try
         {
+            control.Enter();
             if (elements is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) })
             {
                 return EditElements(elements.Value,

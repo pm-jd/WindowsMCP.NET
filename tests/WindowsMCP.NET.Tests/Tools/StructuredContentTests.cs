@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WindowsMcpNet.Tests.TestSupport;
 using WindowsMcpNet.Tools;
+using WindowsMcpNet.Services;
 using Xunit;
 
 namespace WindowsMcpNet.Tests.Tools;
@@ -78,7 +79,7 @@ public class StructuredContentTests : IDisposable
         var ds = new WindowsMcpNet.Services.DesktopService(
             Microsoft.Extensions.Logging.Abstractions.NullLogger<WindowsMcpNet.Services.DesktopService>.Instance);
 
-        var result = await AppTools.App(ds, mode: AppMode.Status, name: $"no_such_app_{Guid.NewGuid():N}",
+        var result = await AppTools.App(ControlGuard.Off, ds, mode: AppMode.Status, name: $"no_such_app_{Guid.NewGuid():N}",
             format: OutputFormat.Json, ct: TestContext.Current.CancellationToken);
 
         Assert.False(result.StructuredContent!.Value.GetProperty("running").GetBoolean());
