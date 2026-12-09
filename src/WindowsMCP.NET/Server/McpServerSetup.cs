@@ -47,6 +47,7 @@ public static class McpServerSetup
         - List tools (FileSystem list/search, Process list, Registry list) paginate with offset/limit and report has_more/next_offset. Pass format="json" for machine-readable output.
         - Prefer the FileSystem/Registry/Process tools over PowerShell for simple operations. PowerShell returns up to 30,000 characters by default (max_output, up to 1,000,000), keeping the beginning and the end.
         - Failures return isError=true with text starting "[ERROR] <ExceptionType>: <message>".
+        - While the person at the machine uses the mouse or keyboard, acting tools (Click, Type, Scroll, Move, Shortcut, MultiSelect, MultiEdit, Perform, App except status) are refused with "[ERROR] ControlException: the user took over the desktop …" and nothing is done; wait the stated seconds, do not retry at once. ControlStatus shows who has the desktop; call ControlStatus(release=true) when you are done or before waiting on the user. Control also ends by itself after a minute without an action.
         """;
 
     /// <summary>

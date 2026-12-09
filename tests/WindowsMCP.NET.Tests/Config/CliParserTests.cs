@@ -6,6 +6,31 @@ namespace WindowsMcpNet.Tests.Config;
 public class CliParserTests
 {
     [Fact]
+    public void Parse_ControlSwitches()
+    {
+        var o = CliParser.Parse(["--no-control", "--control-idle-timeout", "5", "--no-overlay"]);
+        Assert.True(o.NoControl);
+        Assert.Equal(5, o.ControlIdleTimeout);
+        Assert.True(o.NoOverlay);
+
+        var config = new AppConfig();
+        o.ApplyTo(config);
+        Assert.False(config.Control.Enabled);
+        Assert.Equal(5, config.Control.IdleTimeoutSeconds);
+        Assert.False(config.Control.Overlay);
+    }
+
+    [Fact]
+    public void Parse_NoControlSwitches_LeavesTheConfig()
+    {
+        var config = new AppConfig { Control = { Enabled = true, IdleTimeoutSeconds = 20, Overlay = true } };
+        CliParser.Parse(["--transport", "stdio"]).ApplyTo(config);
+        Assert.True(config.Control.Enabled);
+        Assert.Equal(20, config.Control.IdleTimeoutSeconds);
+        Assert.True(config.Control.Overlay);
+    }
+
+    [Fact]
     public void Parse_NoArgs_ReturnsDefaults()
     {
         var result = CliParser.Parse([]);

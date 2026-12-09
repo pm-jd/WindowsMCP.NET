@@ -50,6 +50,7 @@ public class ToolSchemaTests(McpToolsFixture fixture)
     [InlineData("Registry")]
     [InlineData("App")]
     [InlineData("DisplayInventory")]
+    [InlineData("ControlStatus")]
     public void FormatParameter_IsMarkdownOrJson(string tool)
     {
         Assert.Equal(["json", "markdown"], EnumValues(Prop(tool, "format")).OrderBy(v => v));
