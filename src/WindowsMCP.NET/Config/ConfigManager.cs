@@ -46,6 +46,7 @@ public sealed class ConfigManager
             },
             AllowedIps = config.AllowedIps,
             LogLevel = config.LogLevel,
+            Control = config.Control,
         };
 
         var json = JsonSerializer.Serialize(toSave, AppConfigJsonContext.Default.AppConfig);

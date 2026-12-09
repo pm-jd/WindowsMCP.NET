@@ -57,6 +57,7 @@ public static class McpServerSetup
     public static IServiceCollection AddWindowsMcpServices(this IServiceCollection services)
     {
         services.AddSingleton<DesktopService>();
+        services.AddSingleton<CaptureSuspension>();
         services.AddSingleton<ScreenCaptureService>();
         services.AddSingleton<UiAutomationService>();
         services.AddSingleton<UiTreeService>();

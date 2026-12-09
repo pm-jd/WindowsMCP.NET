@@ -24,7 +24,14 @@ public class ControlOverlayTests
     [InlineData(17763, false)] // Windows Server 2019 / 10 1809: WDA_EXCLUDEFROMCAPTURE acts as WDA_MONITOR (black captures)
     [InlineData(19041, true)]  // Windows 10 2004
     [InlineData(22631, true)]
-    public void Overlay_NeedsWindows10_2004(int build, bool supported) => Assert.Equal(supported, OverlaySupport.IsSupported(build));
+    public void OverlayExcludedFromCapture_NeedsWindows10_2004(int build, bool supported) =>
+        Assert.Equal(supported, OverlaySupport.IsSupported(build, excludeFromCapture: true));
+
+    [Theory]
+    [InlineData(17763)]
+    [InlineData(19041)]
+    public void OverlayHiddenPerCapture_RunsOnAnyBuild(int build) =>
+        Assert.True(OverlaySupport.IsSupported(build, excludeFromCapture: false));
 
     [Fact]
     public void UiTree_SkipsTheServersOwnWindows()

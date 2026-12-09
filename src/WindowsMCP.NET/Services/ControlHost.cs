@@ -62,7 +62,8 @@ internal static class HookWatchdog
 /// again; while hooks cannot be installed (no interactive desktop, e.g. the session was locked at start) the
 /// install is retried every 5 s.
 /// </summary>
-public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config, ILogger<ControlHost> logger) : IHostedService, IDisposable
+public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config, CaptureSuspension suspension, ILogger<ControlHost> logger)
+    : IHostedService, IDisposable
 {
     // The hook callbacks are static (unmanaged function pointers); there is one host per process.
     private static ControlGuard? s_guard;
@@ -91,12 +92,17 @@ public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config,
 
         if (!config.Overlay)
             logger.LogInformation("Control overlay switched off");
-        else if (!OverlaySupport.IsSupported(Environment.OSVersion.Version.Build))
-            logger.LogWarning("Control overlay needs Windows 10 2004 (build 19041) or later; running without it");
+        else if (!OverlaySupport.IsSupported(Environment.OSVersion.Version.Build, config.OverlayExcludeFromCapture))
+            logger.LogWarning("Control overlay excluded from capture needs Windows 10 2004 (build 19041) or later; running without it");
         else
+        {
+            logger.LogInformation("Control overlay: {Mode}", config.OverlayExcludeFromCapture
+                ? "excluded from screen capture (not visible through remote support)"
+                : "visible to screen capture (remote support), hidden for the server's own screenshots");
             _overlayThread.Start(
-                () => _overlay = new ControlOverlay(guard, _overlayThread.Post, logger),
+                () => _overlay = new ControlOverlay(guard, suspension, config.OverlayExcludeFromCapture, _overlayThread.Post, logger),
                 onExit: () => _overlay?.Dispose());
+        }
         return Task.CompletedTask;
     }
 
