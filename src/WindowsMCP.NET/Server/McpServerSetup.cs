@@ -65,6 +65,8 @@ public static class McpServerSetup
         services.AddSingleton<ActionExecutor>();
         services.AddSingleton(sp => sp.GetService<AppConfig>()?.Control ?? new ControlConfig());
         services.AddSingleton<ControlGuard>();
+        services.AddSingleton<ControlHost>();
+        services.AddHostedService(sp => sp.GetRequiredService<ControlHost>());
         return services;
     }
 
