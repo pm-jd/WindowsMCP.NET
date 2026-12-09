@@ -1,6 +1,6 @@
 # WindowsMCP.NET
 
-Windows desktop automation MCP server for Claude Code. Provides 23 tools for UI automation, file system operations, and system management on remote Windows machines.
+Windows desktop automation MCP server for Claude Code. Provides 24 tools for UI automation, file system operations, and system management on remote Windows machines.
 
 ## Build & Test
 
@@ -8,11 +8,11 @@ Windows desktop automation MCP server for Claude Code. Provides 23 tools for UI 
 # Build (use Release — Debug exe may be locked by running instance)
 dotnet build src/WindowsMCP.NET -c Release
 
-# Unit tests (726 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
+# Unit tests (787 tests). Test projects run on Microsoft.Testing.Platform (xunit v3, see global.json);
 # filter with --filter-trait / --filter-not-trait "Category=..." instead of the old --filter syntax.
 dotnet test tests/WindowsMCP.NET.Tests -c Release -v q
 
-# Parity tests (53 tests: 23 schema + 30 functional — requires desktop session; GenerateSchemaDiffReport compares against the old Python baseline and fails while the schemas differ)
+# Parity tests (54 tests: 24 schema + 30 functional — requires desktop session; GenerateSchemaDiffReport compares against the old Python baseline and fails while the schemas differ)
 # NOTE: Parity tests launch the Debug exe from bin/Debug/.../win-x64/. Build that first
 # with `dotnet build src/WindowsMCP.NET -c Debug -r win-x64` or the apphost will fail
 # with "No frameworks were found".
@@ -40,9 +40,10 @@ dotnet publish src/WindowsMCP.NET -c Release -r win-x64 -p:GitHubPat=<token> -o 
   - a UIA pattern call that throws or does not return within 2 s (`PatternCall`) counts as attempted: it is verified and never repeated with the mouse; `IActionTarget.Try*` returns `PatternCallResult` (`NotSupported` only when the pattern is unsupported, else `Returned` or `StillRunning`). A call still running after the limit is carried in `ActionOutcome.CallPending` and the result text says ` — the call has not returned after 2 s: if it opened a modal dialog, the application cannot be observed until that is closed …` (`ActionOutcome.EffectText`; a condition, because in a disconnected session every pattern call is slower than the limit). A mouse click is never followed by a pattern call either
   - `Type` into a password field (`IActionTarget.IsPassword`) is always `not_verified` — its value is neither read back nor part of the signature — and `StallTracker` ignores `not_verified`, so password entries never count towards `stop_on_stall`
   - reads before the action fail as `ElementNotFoundException` with nothing done; no read after an action (read-back, rect, focus, hit-test, signature) may turn the executed action into an error
+- **Control status** (`ControlGuard`, `ControlState`/`TakeoverDetector` pure and unit-tested, `ControlHost`, `ControlOverlay`): the server refuses to act while the person at the machine uses the desktop. Every event `InputFactory` builds carries `InputTag.Value` (0x574D4350, "WMCP") in `dwExtraInfo`; `ControlHost` (a hosted service, both transports) runs one STA thread with `WH_MOUSE_LL`/`WH_KEYBOARD_LL` hooks, a 1 s timer and the overlay windows. An untagged event counts as the person taking over when it is a button, key or wheel, or a movement more than 10 px from its anchor (the anchor is set by the first move after an AI action or after 1 s rest, so the AI's own cursor jump never counts). Every acting tool (Click, Type, Scroll, Move, Shortcut, MultiSelect, MultiEdit, Perform per step except `wait`, App except status — `ControlGateTests` keeps the list honest) calls `ControlGuard.Enter()` first: within `idle_timeout_seconds` (10) of a takeover it throws `ControlException` → `[ERROR] ControlException: the user took over the desktop n s ago — AI may act again after m s without user input (see ControlStatus)`, nothing done; a refused `Perform` step ends the chain whatever `stop_on_error` says. AI control ends by itself after `auto_release_seconds` (60) without an action, or with `ControlStatus(release=true)`. While the owner is `ai` a click-through, capture-excluded (`WDA_EXCLUDEFROMCAPTURE`) overlay (`Native/OverlayWindow`: orange frame on every display, bar "AI is controlling this PC — use the mouse or keyboard to take over" on the primary) is shown; measured 2026-12-09: absent from Screenshot and Observe, `WindowFromPoint` passes through it, an element click under the bar is executed. Config section `control` (`enabled`, `idle_timeout_seconds`, `auto_release_seconds`, `overlay`), CLI `--no-control`, `--control-idle-timeout <s>`, `--no-overlay`. No interactive desktop at start or hooks that cannot be installed → guard inactive, everything as before, `ControlStatus` says why. **Not protected**: input from another program that injects events counts as the person's; a hook that Windows removes for exceeding `LowLevelHooksTimeout` leaves the guard permissive without notice; a single-event mouse jump (one very fast flick) is not a takeover
 - **Cancellation & progress**: async tools take a `CancellationToken` (bound to the client's request; PowerShell/Notification kill their child process on cancel); `Perform` reports one progress notification per step via `IProgress<ProgressNotificationValue>`
 
-## Tools (23)
+## Tools (24)
 
 | Tool | Purpose |
 |------|---------|
@@ -51,6 +52,7 @@ dotnet publish src/WindowsMCP.NET -c Release -r win-x64 -p:GitHubPat=<token> -o 
 | **Perform** | Execute batched UI action chains (click, type, shortcut, scroll, move, wait); click/type steps accept `element` ids (rejected on other steps), report `effect`, stop after 3 element steps without visible change |
 | **Snapshot** | Capture screenshot + build UI element tree with numbered labels; `display`/`region` as in Screenshot |
 | **Screenshot** | Fast screenshot without rebuilding UI tree. Primary display by default, `display=<index>` (DisplayInventory) or `region=[left, top, right, bottom]` (physical pixels, right/bottom exclusive, wins over `display`). A region that is empty or reaches outside the virtual screen, or a display index that does not exist, is an `[ERROR]` — never a silent capture of something else (`DisplayLayout.ResolveCaptureArea`, pure and unit-tested). Labels are moved into image coordinates and those outside the area dropped (`DisplayLayout.ToImage`); an image not starting at screen (0, 0) is followed by a text block naming its screen area (`DisplayLayout.OriginNote`) |
+| **ControlStatus** | Who has the desktop (`free`/`ai`/`user`), since when, the person's idle time, `wait` seconds until the AI may act again, timeouts, whether the guard is active and why not. `release=true` hands control back and hides the overlay. `format=json` |
 | **DisplayInventory** | Displays in `EnumDisplayMonitors` order (= the `display` index): device name, bounds, work area, primary, effective DPI (`GetDpiForMonitor`), scale, orientation, plus the virtual screen (`Native/Monitors`). `format=json` |
 | **Click** | Click at coordinates, a labeled UI element or an `Observe` element id (`element`; `method=auto`: mouse first for buttons/links/plain menu items, UIA pattern first for the rest; reports `effect`) |
 | **Type** | Type text with optional target click or `Observe` element id (`element`; value-verified, a password field reports `not_verified`); `\n` is sent as Enter, `\t` as Tab. With `element`, `clear=false` (default) appends to the field's value — the result then says `Appended … — now '…'`; a `value_mismatch` says `(field shows '…', expected '…')`. `clear` by keyboard sends Home, Shift+End, Delete (`InputFactory.ClearLine`), never Ctrl+A — grids (MCS) take Ctrl+A as "select all records"; in a multi-line field only the caret's line is cleared |
@@ -95,8 +97,10 @@ src/WindowsMCP.NET/
   Tools/           # MCP tool implementations (static classes)
   Services/        # Singletons: DesktopService, ScreenCaptureService, UiTreeService, UiAutomationService,
                    # ObservationService (UIA collection, live resolution), ObservationBuilder (pure filter/ids/signature), ObservationStore (id lookup),
-                   # ActionExecutor + ActionGuards (verified pattern/mouse actions, input guards), FlaUiActionTarget/PatternCall (live element, time-limited pattern calls)
-  Native/          # P/Invoke: User32, Kernel32; InputFactory (shared SendInput builders, text→keystrokes); WindowHit (the window at a screen point)
+                   # ActionExecutor + ActionGuards (verified pattern/mouse actions, input guards), FlaUiActionTarget/PatternCall (live element, time-limited pattern calls),
+                   # ControlGuard/ControlState (who has the desktop), ControlHost (hook thread, hosted service), ControlOverlay
+  Native/          # P/Invoke: User32, Kernel32; InputFactory (shared SendInput builders, text→keystrokes, InputTag); WindowHit (the window at a screen point);
+                   # InputHooks (low-level hooks, message loop); OverlayWindow (click-through, capture-excluded overlay)
   Models/          # WindowInfo, UiElementNode, AnnotatedTree, Observation, ObservedNode, ElementLocator
   Config/          # AppConfig, CliParser, ConfigManager
   Setup/           # TrayIcon, UpdateChecker, CertificateGenerator, SetupWizard
