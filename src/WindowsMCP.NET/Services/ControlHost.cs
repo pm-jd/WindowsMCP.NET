@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using WindowsMcpNet.Config;
 using WindowsMcpNet.Native;
 
 namespace WindowsMcpNet.Services;
@@ -38,7 +39,7 @@ internal static class HookClassifier
 /// The hook callbacks only classify and hand the event to the guard: Windows silently removes a low-level hook
 /// whose callback exceeds <c>LowLevelHooksTimeout</c>.
 /// </summary>
-public sealed unsafe class ControlHost(ControlGuard guard, ILogger<ControlHost> logger) : IHostedService, IDisposable
+public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config, ILogger<ControlHost> logger) : IHostedService, IDisposable
 {
     private const uint WM_RUN_POSTED = InputHooks.WM_APP + 1;
 
@@ -49,12 +50,10 @@ public sealed unsafe class ControlHost(ControlGuard guard, ILogger<ControlHost> 
     private readonly ConcurrentQueue<Action> _posted = new();
     private readonly ManualResetEventSlim _ready = new();
     private Thread? _thread;
+    private ControlOverlay? _overlay;
 
     /// <summary>The control thread's id once it runs (0 before).</summary>
     public uint ThreadId { get; private set; }
-
-    /// <summary>Raised on the control thread right after the hooks are set up, before the loop starts.</summary>
-    public event Action? ThreadStarted;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -96,8 +95,11 @@ public sealed unsafe class ControlHost(ControlGuard guard, ILogger<ControlHost> 
         {
             InstallHooks();
             InputHooks.SetTimer(0, 0, 1000, 0);
-            try { ThreadStarted?.Invoke(); }
-            catch (Exception ex) { logger.LogWarning(ex, "Control thread start handler failed"); }
+            if (config.Overlay && guard.Active)
+            {
+                try { _overlay = new ControlOverlay(guard, this, logger); }
+                catch (Exception ex) { logger.LogWarning(ex, "Control overlay could not be created"); }
+            }
         }
         finally
         {
@@ -121,6 +123,7 @@ public sealed unsafe class ControlHost(ControlGuard guard, ILogger<ControlHost> 
         }
 
         RunPosted();
+        _overlay?.Dispose();
         Unhook();
         guard.SetHooksRunning(false, "the server is stopping");
     }
