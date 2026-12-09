@@ -171,7 +171,7 @@ public static class InputTools
             return;
         }
 
-        User32.SetCursorPos(cx, cy);
+        InputFactory.MoveCursor(cx, cy);
 
         var (downFlag, upFlag) = button switch
         {
@@ -223,7 +223,7 @@ public static class InputTools
 
             if (ResolveTarget(uiTreeService, label, loc) is { } target)
             {
-                User32.SetCursorPos(target.X, target.Y);
+                InputFactory.MoveCursor(target.X, target.Y);
                 InputFactory.Click(User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP);
             }
 
@@ -259,7 +259,7 @@ public static class InputTools
             control.Enter();
             var (cx, cy) = ResolveTarget(uiTreeService, label, loc) ?? (0, 0);
             if (cx != 0 || cy != 0)
-                User32.SetCursorPos(cx, cy);
+                InputFactory.MoveCursor(cx, cy);
 
             var isHorizontal = type == ScrollAxis.Horizontal
                 || direction is ScrollDirection.Left or ScrollDirection.Right;
@@ -299,7 +299,7 @@ public static class InputTools
             if (drag)
                 InputFactory.Send(InputFactory.Mouse(User32.MOUSEEVENTF_LEFTDOWN));
 
-            User32.SetCursorPos(cx, cy);
+            InputFactory.MoveCursor(cx, cy);
 
             if (drag)
                 InputFactory.Send(InputFactory.Mouse(User32.MOUSEEVENTF_LEFTUP));

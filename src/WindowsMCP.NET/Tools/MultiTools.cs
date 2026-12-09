@@ -37,7 +37,8 @@ public static class MultiTools
                     .ToList();
                 return SelectElements(resolved, press_ctrl, executor,
                     down => InputFactory.Send(InputFactory.Key(VK_CONTROL, keyUp: !down)),
-                    point => InputFactory.LeftClickAt(point.X, point.Y));
+                    point => InputFactory.LeftClickAt(point.X, point.Y),
+                    control.Enter); // a takeover between two targets stops the run
             }
 
             var targets = ResolveTargets(uiTreeService, labels, locs);
@@ -52,7 +53,8 @@ public static class MultiTools
             {
                 foreach (var (x, y, desc) in targets)
                 {
-                    User32.SetCursorPos(x, y);
+                    if (clicked.Count > 0) control.Enter(); // a takeover between two targets stops the run
+                    InputFactory.MoveCursor(x, y);
                     InputFactory.Click(User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP);
                     clicked.Add(desc);
                 }
@@ -94,7 +96,8 @@ public static class MultiTools
             {
                 return EditElements(elements.Value,
                     id => ElementTargets.Resolve(id, observationStore, observationService),
-                    executor, r => ElementTargets.SignatureFor(r, observationService, ct));
+                    executor, r => ElementTargets.SignatureFor(r, observationService, ct),
+                    control.Enter); // a takeover between two fields stops the run
             }
 
             var pairs = BuildEditPairs(uiTreeService, locs, labels);
@@ -104,7 +107,8 @@ public static class MultiTools
             var results = new List<string>();
             foreach (var (cx, cy, text, desc) in pairs)
             {
-                User32.SetCursorPos(cx, cy);
+                if (results.Count > 0) control.Enter(); // a takeover between two fields stops the run
+                InputFactory.MoveCursor(cx, cy);
                 InputFactory.Click(User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP);
                 InputFactory.Send(InputFactory.BuildTextInputs(text));
                 results.Add($"{desc}=\"{text}\"");
@@ -129,7 +133,8 @@ public static class MultiTools
     /// what was already clicked.
     /// </summary>
     internal static string SelectElements(
-        IReadOnlyList<ResolvedElement> resolved, bool pressCtrl, ActionExecutor executor, Action<bool> holdCtrl, Action<Point> click)
+        IReadOnlyList<ResolvedElement> resolved, bool pressCtrl, ActionExecutor executor, Action<bool> holdCtrl, Action<Point> click,
+        Action? beforeEach = null)
     {
         foreach (var element in resolved)
         {
@@ -145,6 +150,7 @@ public static class MultiTools
         {
             foreach (var element in resolved)
             {
+                beforeEach?.Invoke();
                 click(executor.ClickPoint(element.Target));
                 clicked.Add(element.Describe);
             }
@@ -167,7 +173,7 @@ public static class MultiTools
     /// returns an error that lists what was already edited.</summary>
     internal static string EditElements(
         JsonElement elements, Func<string, ResolvedElement> resolve, ActionExecutor executor,
-        Func<ResolvedElement, Func<string>?> signatureFor)
+        Func<ResolvedElement, Func<string>?> signatureFor, Action? beforeEach = null)
     {
         if (elements.ValueKind != JsonValueKind.Array)
             throw new ArgumentException("'elements' must be an array of [elementId, text] pairs.");
@@ -192,6 +198,7 @@ public static class MultiTools
         {
             try
             {
+                beforeEach?.Invoke();
                 var outcome = executor.Type(element.Target, text, clear: true, pressEnter: false, signatureFor(element), 300);
                 results.Add($"{element.Describe}: {outcome.EffectText()}");
             }

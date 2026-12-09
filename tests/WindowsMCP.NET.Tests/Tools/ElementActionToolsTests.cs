@@ -658,4 +658,50 @@ public class ElementActionToolsTests(McpToolsFixture fixture)
         Assert.Contains("Observe", description);
         Assert.Contains("elements", description);
     }
+
+    // --- control status: a takeover between items stops the run (review I4) ----------------------------
+
+    private static Action TakeoverOnCall(int n)
+    {
+        var calls = 0;
+        return () =>
+        {
+            if (++calls == n) throw new WindowsMcpNet.Services.ControlException("the user took over the desktop 0 s ago");
+        };
+    }
+
+    [Fact]
+    public void SelectElements_UserTakesOverMidway_StopsReleasesCtrl_AndListsWhatWasClicked()
+    {
+        var log = new List<string>();
+        var first = new FakeActionTarget(log) { ControlType = "ListItem" };
+        var second = new FakeActionTarget(log) { ControlType = "ListItem", CurrentRect = new Rectangle(20, 0, 10, 10) };
+
+        var result = MultiTools.SelectElements([Resolved(first, "e1 (ListItem 'A')"), Resolved(second, "e2 (ListItem 'B')")],
+            pressCtrl: true, SafeExecutor(log),
+            down => log.Add(down ? "ctrl:down" : "ctrl:up"),
+            p => log.Add($"click:{p.X},{p.Y}"),
+            beforeEach: TakeoverOnCall(2));
+
+        Assert.Equal("[ERROR] ControlException: the user took over the desktop 0 s ago (already clicked: e1 (ListItem 'A'))", result);
+        Assert.Equal(["ctrl:down", "click:5,5", "ctrl:up"], log);
+    }
+
+    [Fact]
+    public void EditElements_UserTakesOverMidway_StopsAndListsWhatWasEdited()
+    {
+        var log = new List<string>();
+        var second = EditTarget(log, "b");
+        var targets = new Dictionary<string, ResolvedElement>
+        {
+            ["e1"] = Resolved(EditTarget(log, "a"), "e1 (Edit 'A')"),
+            ["e2"] = Resolved(second, "e2 (Edit 'B')"),
+        };
+        var countBefore = 0;
+        var result = MultiTools.EditElements(Json("""[["e1","a"],["e2","b"]]"""), id => targets[id],
+            SafeExecutor(log), _ => null, beforeEach: () => { if (++countBefore == 2) { log.Add("refused"); throw new WindowsMcpNet.Services.ControlException("the user took over the desktop 0 s ago"); } });
+
+        Assert.Equal("[ERROR] ControlException: the user took over the desktop 0 s ago (already edited: e1 (Edit 'A'): not_verified)", result);
+        Assert.Equal("refused", log[^1]);
+    }
 }
