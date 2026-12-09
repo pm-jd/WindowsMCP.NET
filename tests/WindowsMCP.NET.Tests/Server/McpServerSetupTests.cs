@@ -23,6 +23,7 @@ public class McpServerSetupTests(McpToolsFixture fixture)
         Assert.Contains("ensure", McpServerSetup.Instructions);
         Assert.Contains("WaitFor", McpServerSetup.Instructions);
         Assert.Contains("DisplayInventory", McpServerSetup.Instructions);
+        Assert.Contains("ControlStatus", McpServerSetup.Instructions);
         Assert.Contains("[ERROR]", McpServerSetup.Instructions);
     }
 
@@ -31,12 +32,13 @@ public class McpServerSetupTests(McpToolsFixture fixture)
     {
         var tools = fixture.Tools.Keys.OrderBy(n => n).ToList();
 
-        Assert.Equal(23, tools.Count);
+        Assert.Equal(24, tools.Count);
         Assert.Contains("Context", tools);
         Assert.Contains("Perform", tools);
         Assert.Contains("PowerShell", tools);
         Assert.Contains("Observe", tools);
         Assert.Contains("WaitFor", tools);
         Assert.Contains("DisplayInventory", tools);
+        Assert.Contains("ControlStatus", tools);
     }
 }

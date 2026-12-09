@@ -16,6 +16,9 @@ public sealed record CliOptions
     public bool ShowVersion { get; init; }
     public bool NewKey { get; init; }
     public bool NewCert { get; init; }
+    public bool NoControl { get; init; }
+    public int? ControlIdleTimeout { get; init; }
+    public bool NoOverlay { get; init; }
 
     /// <summary>
     /// Applies every option that was given on the command line on top of the loaded config.
@@ -37,6 +40,10 @@ public sealed record CliOptions
             config.Https.Enabled = true;
         }
         if (CertPassword is not null) config.Https.CertPassword = CertPassword;
+
+        if (NoControl) config.Control.Enabled = false;
+        if (ControlIdleTimeout.HasValue) config.Control.IdleTimeoutSeconds = ControlIdleTimeout.Value;
+        if (NoOverlay) config.Control.Overlay = false;
     }
 }
 
@@ -58,6 +65,9 @@ public static class CliParser
         bool showVersion = false;
         bool newKey = false;
         bool newCert = false;
+        bool noControl = false;
+        int? controlIdleTimeout = null;
+        bool noOverlay = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -109,6 +119,18 @@ public static class CliParser
                 case "--new-cert":
                     newCert = true;
                     break;
+                case "--no-control":
+                    noControl = true;
+                    break;
+                case "--control-idle-timeout" when i + 1 < args.Length:
+                    if (int.TryParse(args[++i], out var idle) && idle >= 0)
+                        controlIdleTimeout = idle;
+                    else
+                        Console.Error.WriteLine($"Warning: Invalid idle timeout '{args[i]}', ignoring.");
+                    break;
+                case "--no-overlay":
+                    noOverlay = true;
+                    break;
             }
         }
 
@@ -128,6 +150,9 @@ public static class CliParser
             ShowVersion = showVersion,
             NewKey = newKey,
             NewCert = newCert,
+            NoControl = noControl,
+            ControlIdleTimeout = controlIdleTimeout,
+            NoOverlay = noOverlay,
         };
     }
 
@@ -155,6 +180,12 @@ public static class CliParser
               --cert <path>                 TLS certificate path (.pfx)
               --cert-password <pw>          Certificate password
               --allow-ip <ip>               Allowed IPs (repeatable)
+
+            Control status (refuse AI actions while the user has the desktop):
+              --no-control                  Switch it off (actions always run)
+              --control-idle-timeout <s>    Seconds without user input before the
+                                            AI may act again (default: 10)
+              --no-overlay                  No "AI is controlling this PC" overlay
 
             Setup:
               --new-key                     Generate new API key (with setup)

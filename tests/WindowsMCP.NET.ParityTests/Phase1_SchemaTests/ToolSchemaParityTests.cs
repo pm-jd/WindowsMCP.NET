@@ -87,6 +87,7 @@ public class ToolSchemaParityTests : IAsyncLifetime
     [InlineData("Wait")]
     [InlineData("WaitFor")]
     [InlineData("DisplayInventory")]
+    [InlineData("ControlStatus")]
     [InlineData("Snapshot")]
     [InlineData("Screenshot")]
     [InlineData("App")]

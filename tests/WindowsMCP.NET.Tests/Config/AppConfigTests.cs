@@ -17,6 +17,28 @@ public class AppConfigTests
         Assert.Null(config.ApiKey);
         Assert.False(config.Https.Enabled);
         Assert.Empty(config.AllowedIps);
+        Assert.True(config.Control.Enabled);
+        Assert.Equal(10, config.Control.IdleTimeoutSeconds);
+        Assert.Equal(60, config.Control.AutoReleaseSeconds);
+        Assert.True(config.Control.Overlay);
+    }
+
+    [Fact]
+    public void ControlSection_RoundTrips_AndMissingSectionKeepsDefaults()
+    {
+        var config = new AppConfig { Control = { Enabled = false, IdleTimeoutSeconds = 5, Overlay = false } };
+        var json = JsonSerializer.Serialize(config, AppConfigJsonContext.Default.AppConfig);
+        Assert.Contains("\"control\"", json);
+        Assert.Contains("\"idleTimeoutSeconds\": 5", json);
+        var back = JsonSerializer.Deserialize(json, AppConfigJsonContext.Default.AppConfig)!;
+        Assert.False(back.Control.Enabled);
+        Assert.Equal(5, back.Control.IdleTimeoutSeconds);
+        Assert.Equal(60, back.Control.AutoReleaseSeconds);
+        Assert.False(back.Control.Overlay);
+
+        var old = JsonSerializer.Deserialize("""{"transport":"stdio"}""", AppConfigJsonContext.Default.AppConfig)!;
+        Assert.True(old.Control.Enabled);
+        Assert.Equal(10, old.Control.IdleTimeoutSeconds);
     }
 
     [Fact]
