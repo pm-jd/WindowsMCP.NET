@@ -1,6 +1,6 @@
 # Control status and overlay — design
 
-Date: 2026-12-08 · Status: draft, awaiting approval
+Date: 2026-12-08 · Status: implemented (branch claude/control-status)
 
 ## Why
 

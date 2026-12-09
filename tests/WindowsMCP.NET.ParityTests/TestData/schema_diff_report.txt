@@ -1,11 +1,12 @@
 === Schema Diff Report ===
 Tools only in baseline  : 0
-Tools only in actual    : 5
+Tools only in actual    : 6
 Tools with differences  : 12
-Total differences       : 32
+Total differences       : 33
 
 --- New tools (in actual only) ---
   + Context
+  + ControlStatus
   + DisplayInventory
   + Observe
   + Perform
