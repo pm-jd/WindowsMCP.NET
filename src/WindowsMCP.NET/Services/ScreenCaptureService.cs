@@ -18,14 +18,20 @@ public sealed class ScreenCaptureService
 
     private readonly Func<Rectangle, Bitmap> _grabScreen;
     private readonly Func<Rectangle, CompositeCapture> _composeWindows;
+    private readonly CaptureSuspension _suspension;
 
-    public ScreenCaptureService() : this(GrabScreen, WindowCompositor.Capture) { }
+    public ScreenCaptureService() : this(new CaptureSuspension()) { }
+
+    /// <summary><paramref name="suspension"/> hides the control overlay while the screen is copied.</summary>
+    public ScreenCaptureService(CaptureSuspension suspension) : this(GrabScreen, WindowCompositor.Capture, suspension) { }
 
     /// <summary>Test seam: the GDI screen copy and the window compositor are the two native dependencies.</summary>
-    internal ScreenCaptureService(Func<Rectangle, Bitmap> grabScreen, Func<Rectangle, CompositeCapture> composeWindows)
+    internal ScreenCaptureService(Func<Rectangle, Bitmap> grabScreen, Func<Rectangle, CompositeCapture> composeWindows,
+        CaptureSuspension? suspension = null)
     {
         _grabScreen = grabScreen;
         _composeWindows = composeWindows;
+        _suspension = suspension ?? new CaptureSuspension();
     }
 
     /// <summary>Scales <paramref name="source"/> so its longest edge is at most <paramref name="maxEdge"/>,
@@ -102,9 +108,12 @@ public sealed class ScreenCaptureService
     /// (<see cref="Win32Exception"/> with ERROR_INVALID_HANDLE, "The handle is invalid": RDP disconnected or its
     /// client minimized) switches to composing the windows; anything else — other Win32 errors included — still
     /// fails, so real errors are not papered over with a partial picture.
-    /// <paramref name="note"/> is null for a normal screen copy. The caller owns the returned bitmap.</summary>
+    /// <paramref name="note"/> is null for a normal screen copy. The caller owns the returned bitmap.
+    /// Every capture of the server's goes through here: the control overlay is hidden until the copy is done
+    /// (<see cref="CaptureSuspension"/>), so it is never in the server's own pictures.</summary>
     internal Bitmap CaptureBitmap(Rectangle bounds, out string? note)
     {
+        using var overlayHidden = _suspension.Suspend();
         try
         {
             var screen = _grabScreen(bounds);

@@ -21,6 +21,21 @@ public class AppConfigTests
         Assert.Equal(10, config.Control.IdleTimeoutSeconds);
         Assert.Equal(60, config.Control.AutoReleaseSeconds);
         Assert.True(config.Control.Overlay);
+        Assert.False(config.Control.OverlayExcludeFromCapture);
+    }
+
+    [Fact]
+    public void OverlayExcludeFromCapture_MissingInAnOldConfig_IsFalse_AndRoundTrips()
+    {
+        var old = JsonSerializer.Deserialize(
+            """{"control":{"enabled":true,"idleTimeoutSeconds":10,"autoReleaseSeconds":60,"overlay":true}}""",
+            AppConfigJsonContext.Default.AppConfig)!;
+        Assert.False(old.Control.OverlayExcludeFromCapture);
+
+        var json = JsonSerializer.Serialize(new AppConfig { Control = { OverlayExcludeFromCapture = true } },
+            AppConfigJsonContext.Default.AppConfig);
+        Assert.Contains("\"overlayExcludeFromCapture\": true", json);
+        Assert.True(JsonSerializer.Deserialize(json, AppConfigJsonContext.Default.AppConfig)!.Control.OverlayExcludeFromCapture);
     }
 
     [Fact]
@@ -90,12 +105,19 @@ public class ConfigManagerTests
         try
         {
             var manager = new ConfigManager(tempDir);
-            var config = new AppConfig { Port = 9999, ApiKey = "wmcp_test" };
+            var config = new AppConfig
+            {
+                Port = 9999,
+                ApiKey = "wmcp_test",
+                Control = { IdleTimeoutSeconds = 7, OverlayExcludeFromCapture = true },
+            };
             manager.Save(config);
 
             var loaded = manager.Load();
             Assert.Equal(9999, loaded.Port);
             Assert.Equal("wmcp_test", loaded.ApiKey);
+            Assert.Equal(7, loaded.Control.IdleTimeoutSeconds);
+            Assert.True(loaded.Control.OverlayExcludeFromCapture);
         }
         finally
         {

@@ -23,6 +23,11 @@ public sealed class ControlConfig
     public int IdleTimeoutSeconds { get; set; } = 10;
     public int AutoReleaseSeconds { get; set; } = 60;
     public bool Overlay { get; set; } = true;
+
+    /// <summary>Exclude the overlay from every screen capture (<c>WDA_EXCLUDEFROMCAPTURE</c>) instead of hiding it
+    /// for each of the server's own captures. Then it is invisible through remote support too (TeamViewer, mirrored
+    /// RDP, Teams sharing). Default false; a config.json without the field gives false.</summary>
+    public bool OverlayExcludeFromCapture { get; set; }
 }
 
 public sealed class HttpsConfig

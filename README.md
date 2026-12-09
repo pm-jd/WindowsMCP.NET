@@ -79,6 +79,33 @@ interactive desktop. Ids stay valid while the application runs; observe again af
 
 See [CLAUDE.md](CLAUDE.md) for the full rules.
 
+## Control status and overlay
+
+The server does not act while the person at the machine uses the desktop: after their mouse or keyboard input,
+acting tools are refused for `idle_timeout_seconds` (10) and `ControlStatus` says who has the desktop. While the AI
+has it, an orange frame with the bar "AI is controlling this PC — use the mouse or keyboard to take over" is shown
+on every display.
+
+The overlay is visible to screen capture, so it also shows through remote support (TeamViewer, mirrored RDP,
+Teams sharing) — there the person only ever sees a captured picture. It is kept out of the server's own screenshots
+by hiding it for each capture (a few milliseconds, the frame may flicker briefly in a remote view).
+To exclude it from every capture instead (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004 or later; then invisible
+through remote support), set in `config.json`:
+
+```json
+{
+  "control": {
+    "enabled": true,
+    "idleTimeoutSeconds": 10,
+    "autoReleaseSeconds": 60,
+    "overlay": true,
+    "overlayExcludeFromCapture": false
+  }
+}
+```
+
+`overlay: false` or `--no-overlay` switches the overlay off, `--no-control` the whole feature.
+
 ## CLI
 
 ```bash

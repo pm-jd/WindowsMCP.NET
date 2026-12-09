@@ -7,9 +7,11 @@ namespace WindowsMcpNet.Native;
 /// <summary>
 /// The "AI is controlling this PC" overlay for one display: a coloured frame at the edges and,
 /// optionally, a bar at the top. Layered, click-through (<c>WS_EX_TRANSPARENT</c>), never activated,
-/// no taskbar entry, no title, and excluded from screen capture (<c>WDA_EXCLUDEFROMCAPTURE</c>) so it
-/// never shows up in the server's own screenshots. Create and use it on one STA thread with a
-/// message loop.
+/// no taskbar entry, no title. Visible to every screen capture — remote-support tools (TeamViewer, mirrored RDP,
+/// Teams sharing) show the person a captured picture, so a window excluded from capture would be invisible to them;
+/// the server hides it for its own captures instead (<c>CaptureSuspension</c>). Only on request
+/// (<c>overlayExcludeFromCapture</c>) is it excluded from capture with <c>WDA_EXCLUDEFROMCAPTURE</c>. Create and use
+/// it on one STA thread with a message loop.
 /// </summary>
 internal sealed partial class OverlayWindow : IDisposable
 {
@@ -20,16 +22,17 @@ internal sealed partial class OverlayWindow : IDisposable
 
     private readonly OverlayForm _form;
 
-    public OverlayWindow(Rectangle bounds, bool withBar)
+    public OverlayWindow(Rectangle bounds, bool withBar, bool excludeFromCapture)
     {
-        _form = new OverlayForm(bounds, withBar);
+        _form = new OverlayForm(bounds, withBar, excludeFromCapture);
         _ = _form.Handle; // create the window now, on this thread
     }
 
     public nint Handle => _form.Handle;
 
-    /// <summary>Whether <c>SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)</c> succeeded. Never show a window
-    /// for which it did not: before Windows 10 2004 the flag acts as <c>WDA_MONITOR</c> (black in captures).</summary>
+    /// <summary>Whether <c>SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)</c> was asked for and succeeded. In that
+    /// mode never show a window for which it did not: before Windows 10 2004 the flag acts as <c>WDA_MONITOR</c>
+    /// (black in captures).</summary>
     public bool ExcludedFromCapture => _form.ExcludedFromCapture;
 
     public void Show() => _form.Visible = true;
@@ -41,12 +44,14 @@ internal sealed partial class OverlayWindow : IDisposable
     private sealed class OverlayForm : Form
     {
         private readonly bool _withBar;
+        private readonly bool _excludeFromCapture;
 
         public bool ExcludedFromCapture { get; private set; }
 
-        public OverlayForm(Rectangle bounds, bool withBar)
+        public OverlayForm(Rectangle bounds, bool withBar, bool excludeFromCapture)
         {
             _withBar = withBar;
+            _excludeFromCapture = excludeFromCapture;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -73,6 +78,7 @@ internal sealed partial class OverlayWindow : IDisposable
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            if (!_excludeFromCapture) return;
             // Windows 10 2004+. Before that the flag acts as WDA_MONITOR (the window is black in captures),
             // which is why ControlHost does not create the overlay there and ControlOverlay checks the result.
             ExcludedFromCapture = SetWindowDisplayAffinity(Handle, WDA_EXCLUDEFROMCAPTURE);

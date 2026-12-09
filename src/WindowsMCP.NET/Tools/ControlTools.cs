@@ -14,7 +14,10 @@ public static class ControlTools
     [Description("Who has the desktop: free, ai (an acting tool ran within the auto-release time) or user (the person at the " +
                  "machine used the mouse or keyboard). While the user's last input is less than the idle timeout ago, acting tools " +
                  "are refused with [ERROR] ControlException and 'wait' says how many seconds remain. release=true hands control " +
-                 "back (and hides the 'AI is controlling this PC' overlay): call it when done or before waiting on the user.")]
+                 "back (and hides the 'AI is controlling this PC' overlay): call it when done or before waiting on the user. " +
+                 "The overlay (orange frame and bar) is shown while the owner is ai; it is visible through remote support " +
+                 "(TeamViewer, RDP, Teams) and hidden for the server's own screenshots, so it never appears in them " +
+                 "(config control.overlayExcludeFromCapture=true excludes it from every capture instead).")]
     public static CallToolResult ControlStatus(
         ControlGuard control,
         [Description("Hand control back to the user")] bool release = false,
