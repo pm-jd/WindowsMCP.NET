@@ -25,6 +25,7 @@ public static class PerformTools
                  "if_exists skips a step whose element id or label is not found. " +
                  "Returns step-by-step results with optional screenshot.")]
     public static async Task<IList<ContentBlock>> Perform(
+        ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
@@ -45,11 +46,11 @@ public static class PerformTools
             return [new TextContentBlock { Text = "[ERROR] No steps provided." }];
 
         var chain = await RunChain(parsed,
-            (step, stepNum) => RunStep(step, stepNum, uiTreeService, observationService, observationStore, executor,
+            (step, stepNum) => RunStep(control, step, stepNum, uiTreeService, observationService, observationStore, executor,
                 verify, settle_ms, ct),
             stop_on_error, stop_on_stall, delay_between_ms, progress, ct);
 
-        var text = FormatResults(chain.Results, chain.Errored, chain.Stalled);
+        var text = FormatResults(chain.Results, chain.Errored, chain.Stalled, chain.Refused);
         var content = new List<ContentBlock> { new TextContentBlock { Text = text } };
 
         if (snapshot_after)
@@ -71,10 +72,11 @@ public static class PerformTools
         return content;
     }
 
-    internal sealed record ChainResult(List<StepResult> Results, bool Errored, bool Stalled);
+    internal sealed record ChainResult(List<StepResult> Results, bool Errored, bool Stalled, bool Refused = false);
 
     /// <summary>The step loop: runs steps in order, reports progress, stops on error (stop_on_error) or after
-    /// three consecutive element steps without visible change (stop_on_stall). Only steps carrying an
+    /// three consecutive element steps without visible change (stop_on_stall), and always after a step refused
+    /// because the person has the desktop (<see cref="StepResult.Refused"/>). Only steps carrying an
     /// <see cref="StepResult.Effect"/> (element steps) feed the stall tracker.</summary>
     internal static async Task<ChainResult> RunChain(IReadOnlyList<ParsedStep> parsed,
         Func<ParsedStep, int, Task<StepResult>> runStep, bool stopOnError, bool stopOnStall, int delayBetweenMs,
@@ -82,7 +84,7 @@ public static class PerformTools
     {
         var results = new List<StepResult>();
         var stall = new StallTracker();
-        bool errored = false, stalled = false;
+        bool errored = false, stalled = false, refused = false;
 
         for (int i = 0; i < parsed.Count; i++)
         {
@@ -99,6 +101,10 @@ public static class PerformTools
                 Message = $"Step {stepNum}/{parsed.Count}: {(stepResult.Success ? "OK" : "FAIL")} — {stepResult.Message}",
             });
 
+            // A refusal stops the chain whatever stop_on_error says: the person has the desktop, and every later
+            // step would be refused too or — after the idle timeout — act on a desktop the person has changed.
+            if (stepResult.Refused) { refused = true; break; }
+
             if (!stepResult.Success && stopOnError) { errored = true; break; }
 
             if (stepResult.Success && stepResult.Effect is { } effect && stall.Record(effect) && stopOnStall)
@@ -111,10 +117,10 @@ public static class PerformTools
                 await Task.Delay(delayBetweenMs, ct);
         }
 
-        return new ChainResult(results, errored, stalled);
+        return new ChainResult(results, errored, stalled, refused);
     }
 
-    private static async Task<StepResult> RunStep(ParsedStep step, int stepNum, UiTreeService uiTreeService,
+    private static async Task<StepResult> RunStep(ControlGuard control, ParsedStep step, int stepNum, UiTreeService uiTreeService,
         ObservationService observationService, ObservationStore observationStore, ActionExecutor executor,
         bool verify, int settleMs, CancellationToken ct)
     {
@@ -124,6 +130,11 @@ public static class PerformTools
         try
         {
             ValidateStep(step);
+
+            // Every acting step passes the gate when it runs (a takeover mid-chain stops at the next step); the
+            // tools it calls below then get ControlGuard.Off, so the step is checked exactly once.
+            if (step.Action != "wait")
+                control.Enter();
 
             // if_exists: skip the step when the referenced label is not in the current UI tree
             if (step.GetBool("if_exists") && step.GetString("label") is { } label && uiTreeService.ResolveLabel(label) is null)
@@ -136,6 +147,10 @@ public static class PerformTools
         catch (ElementNotFoundException) when (step.GetBool("if_exists") && step.GetString("element") is not null)
         {
             return new StepResult(stepNum, true, $"Skipped — element '{step.GetString("element")}' not found (if_exists)");
+        }
+        catch (ControlException ex)
+        {
+            return new StepResult(stepNum, false, $"{nameof(ControlException)}: {ex.Message}", Refused: true);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -191,14 +206,14 @@ public static class PerformTools
 
         var plain = step.Action switch
         {
-            "click" => InputTools.Click(uiTreeService, observationService, observationStore, executor,
+            "click" => InputTools.Click(ControlGuard.Off, uiTreeService, observationService, observationStore, executor,
                 loc: step.GetIntArray("loc"),
                 label: step.GetString("label"),
                 button: step.GetEnum("button", MouseButton.Left),
                 clicks: step.GetInt("clicks") ?? 1,
                 ct: ct),
 
-            "type" => InputTools.Type(uiTreeService, observationService, observationStore, executor,
+            "type" => InputTools.Type(ControlGuard.Off, uiTreeService, observationService, observationStore, executor,
                 text: step.GetString("text") ?? throw new ArgumentException("'text' required for type action"),
                 label: step.GetString("label"),
                 loc: step.GetIntArray("loc"),
@@ -206,17 +221,17 @@ public static class PerformTools
                 press_enter: step.GetBool("press_enter"),
                 ct: ct),
 
-            "shortcut" => InputTools.Shortcut(
+            "shortcut" => InputTools.Shortcut(ControlGuard.Off,
                 shortcut: step.GetString("shortcut") ?? throw new ArgumentException("'shortcut' required")),
 
-            "scroll" => InputTools.Scroll(uiTreeService,
+            "scroll" => InputTools.Scroll(ControlGuard.Off, uiTreeService,
                 direction: step.GetEnum("direction", ScrollDirection.Down),
                 wheel_times: step.GetInt("wheel_times") ?? 3,
                 loc: step.GetIntArray("loc"),
                 label: step.GetString("label"),
                 type: step.GetEnum("type", ScrollAxis.Vertical)),
 
-            "move" => InputTools.Move(uiTreeService,
+            "move" => InputTools.Move(ControlGuard.Off, uiTreeService,
                 loc: step.GetIntArray("loc"),
                 label: step.GetString("label"),
                 drag: step.GetBool("drag")),
@@ -251,7 +266,7 @@ public static class PerformTools
     public static string FormatResults(List<StepResult> results, bool stoppedEarly) =>
         FormatResults(results, stoppedEarly, stalled: false);
 
-    internal static string FormatResults(List<StepResult> results, bool stoppedEarly, bool stalled)
+    internal static string FormatResults(List<StepResult> results, bool stoppedEarly, bool stalled, bool refused = false)
     {
         var sb = new StringBuilder();
         int succeeded = results.Count(r => r.Success);
@@ -264,7 +279,9 @@ public static class PerformTools
         }
 
         sb.AppendLine();
-        if (stalled)
+        if (refused)
+            sb.AppendLine($"Stopped after step {results[^1].StepNumber}: the user has the desktop (see ControlStatus). {succeeded}/{total} succeeded.");
+        else if (stalled)
             sb.AppendLine($"Stopped after step {results[^1].StepNumber}: no visible change for 3 steps (stall). {succeeded}/{total} succeeded.");
         else if (stoppedEarly)
             sb.AppendLine($"Stopped after step {results[^1].StepNumber} (stop_on_error=true). {succeeded}/{total} succeeded.");
@@ -314,5 +331,8 @@ public static class PerformTools
                 : fallback;
     }
 
-    public sealed record StepResult(int StepNumber, bool Success, string Message, ActionEffect? Effect = null);
+    /// <param name="Refused">The step was refused before it did anything because the person has the desktop;
+    /// the chain stops here.</param>
+    public sealed record StepResult(int StepNumber, bool Success, string Message, ActionEffect? Effect = null,
+        bool Refused = false);
 }

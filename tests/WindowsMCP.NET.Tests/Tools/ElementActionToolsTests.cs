@@ -57,38 +57,38 @@ public class ElementActionToolsTests(McpToolsFixture fixture)
 
     [Fact]
     public void Click_UnknownElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e9zz9"), InputTools.Click(Ui, Svc, new ObservationStore(), SafeExecutor(), element: "e9zz9", ct: Ct));
+        Assert.Equal(NotFound("e9zz9"), InputTools.Click(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), element: "e9zz9", ct: Ct));
 
     [Fact]
     public void Type_UnknownElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e9zz9"), InputTools.Type(Ui, Svc, new ObservationStore(), SafeExecutor(), "", element: "e9zz9", ct: Ct));
+        Assert.Equal(NotFound("e9zz9"), InputTools.Type(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), "", element: "e9zz9", ct: Ct));
 
     [Fact]
     public void MultiSelect_UnknownElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e9zz9"), MultiTools.MultiSelect(Ui, Svc, new ObservationStore(), SafeExecutor(), elements: ["e9zz9"], ct: Ct));
+        Assert.Equal(NotFound("e9zz9"), MultiTools.MultiSelect(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), elements: ["e9zz9"], ct: Ct));
 
     [Fact]
     public void MultiEdit_UnknownElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e9zz9"), MultiTools.MultiEdit(Ui, Svc, new ObservationStore(), SafeExecutor(),
+        Assert.Equal(NotFound("e9zz9"), MultiTools.MultiEdit(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(),
             elements: Json("""[["e9zz9",""]]"""), ct: Ct));
 
     // --- stale ids (store knows the id, FindLive returns null) -------------------------------------
 
     [Fact]
     public void Click_StaleElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e5stl"), InputTools.Click(Ui, Svc, StaleStore(), SafeExecutor(), element: "e5stl", ct: Ct));
+        Assert.Equal(NotFound("e5stl"), InputTools.Click(ControlGuard.Off, Ui, Svc, StaleStore(), SafeExecutor(), element: "e5stl", ct: Ct));
 
     [Fact]
     public void Type_StaleElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e5stl"), InputTools.Type(Ui, Svc, StaleStore(), SafeExecutor(), "", element: "e5stl", ct: Ct));
+        Assert.Equal(NotFound("e5stl"), InputTools.Type(ControlGuard.Off, Ui, Svc, StaleStore(), SafeExecutor(), "", element: "e5stl", ct: Ct));
 
     [Fact]
     public void MultiSelect_StaleElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e5stl"), MultiTools.MultiSelect(Ui, Svc, StaleStore(), SafeExecutor(), elements: ["e5stl"], ct: Ct));
+        Assert.Equal(NotFound("e5stl"), MultiTools.MultiSelect(ControlGuard.Off, Ui, Svc, StaleStore(), SafeExecutor(), elements: ["e5stl"], ct: Ct));
 
     [Fact]
     public void MultiEdit_StaleElement_ReturnsElementNotFound() =>
-        Assert.Equal(NotFound("e5stl"), MultiTools.MultiEdit(Ui, Svc, StaleStore(), SafeExecutor(),
+        Assert.Equal(NotFound("e5stl"), MultiTools.MultiEdit(ControlGuard.Off, Ui, Svc, StaleStore(), SafeExecutor(),
             elements: Json("""[["e5stl",""]]"""), ct: Ct));
 
     // --- MultiEdit elements shape / null ----------------------------------------------------------
@@ -101,7 +101,7 @@ public class ElementActionToolsTests(McpToolsFixture fixture)
     [InlineData("""{"a":1}""")]
     public void MultiEdit_ElementsShape_Validated(string json)
     {
-        var result = MultiTools.MultiEdit(Ui, Svc, new ObservationStore(), SafeExecutor(), elements: Json(json), ct: Ct);
+        var result = MultiTools.MultiEdit(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), elements: Json(json), ct: Ct);
 
         Assert.StartsWith("[ERROR] ArgumentException", result);
     }
@@ -110,7 +110,7 @@ public class ElementActionToolsTests(McpToolsFixture fixture)
     public void MultiEdit_ExplicitNullElements_IsTreatedAsNotProvided()
     {
         // Same result as omitting elements entirely: the labels/locs path reports "no fields".
-        var result = MultiTools.MultiEdit(Ui, Svc, new ObservationStore(), SafeExecutor(), elements: Json("null"), ct: Ct);
+        var result = MultiTools.MultiEdit(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), elements: Json("null"), ct: Ct);
 
         Assert.Equal("[ERROR] ArgumentException: No fields specified. Provide 'locs' or 'labels'.", result);
     }
@@ -118,17 +118,17 @@ public class ElementActionToolsTests(McpToolsFixture fixture)
     [Fact]
     public void MultiSelect_WithoutLabelsLocsOrElements_KeepsLegacyError() =>
         Assert.Equal("[ERROR] ArgumentException: No targets specified. Provide 'labels' or 'locs'.",
-            MultiTools.MultiSelect(Ui, Svc, new ObservationStore(), SafeExecutor(), ct: Ct));
+            MultiTools.MultiSelect(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), ct: Ct));
 
     [Fact]
     public void MultiSelect_EmptyElements_FallsThroughToTheLegacyError() =>
         Assert.Equal("[ERROR] ArgumentException: No targets specified. Provide 'labels' or 'locs'.",
-            MultiTools.MultiSelect(Ui, Svc, new ObservationStore(), SafeExecutor(), elements: [], ct: Ct));
+            MultiTools.MultiSelect(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), elements: [], ct: Ct));
 
     [Fact]
     public void Click_WithoutLabelOrLocOrElement_KeepsLegacyError() =>
         Assert.Equal("[ERROR] ArgumentException: Either 'label' or 'loc' ([x, y]) must be provided.",
-            InputTools.Click(Ui, Svc, new ObservationStore(), SafeExecutor(), ct: Ct));
+            InputTools.Click(ControlGuard.Off, Ui, Svc, new ObservationStore(), SafeExecutor(), ct: Ct));
 
     // --- Click success paths ------------------------------------------------------------------------
 

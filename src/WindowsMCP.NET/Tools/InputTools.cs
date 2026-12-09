@@ -50,6 +50,7 @@ public static class InputTools
     [McpServerTool(Name = "Click", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Click at coordinates, a labeled UI element, or an element id from Observe.")]
     public static string Click(
+        ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
@@ -69,6 +70,7 @@ public static class InputTools
     {
         try
         {
+            control.Enter();
             var actualClicks = Math.Max(1, clicks);
 
             if (element is not null)
@@ -192,6 +194,7 @@ public static class InputTools
     [McpServerTool(Name = "Type", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Type text, optionally clicking a target element first. Newlines are sent as Enter, tabs as Tab.")]
     public static string Type(
+        ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
@@ -211,6 +214,7 @@ public static class InputTools
     {
         try
         {
+            control.Enter();
             if (element is not null)
             {
                 return TypeElement(observationService, observationStore, executor, element, text, clear, press_enter,
@@ -242,6 +246,7 @@ public static class InputTools
     [McpServerTool(Name = "Scroll", Destructive = false, OpenWorld = false, ReadOnly = false)]
     [Description("Scroll mouse wheel at coordinates or labeled element.")]
     public static string Scroll(
+        ControlGuard control,
         UiTreeService uiTreeService,
         [Description("Scroll direction; left/right imply horizontal scrolling")] ScrollDirection direction = ScrollDirection.Down,
         [Description("Number of scroll notches")] int wheel_times = 3,
@@ -251,6 +256,7 @@ public static class InputTools
     {
         try
         {
+            control.Enter();
             var (cx, cy) = ResolveTarget(uiTreeService, label, loc) ?? (0, 0);
             if (cx != 0 || cy != 0)
                 User32.SetCursorPos(cx, cy);
@@ -278,6 +284,7 @@ public static class InputTools
     [McpServerTool(Name = "Move", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Move cursor to coordinates or label, with optional drag.")]
     public static string Move(
+        ControlGuard control,
         UiTreeService uiTreeService,
         [Description("Coordinate as [x, y]")] int[]? loc = null,
         [Description("UI element label")] string? label = null,
@@ -285,6 +292,7 @@ public static class InputTools
     {
         try
         {
+            control.Enter();
             var (cx, cy) = ResolveTarget(uiTreeService, label, loc)
                 ?? throw new ArgumentException("Either 'label' or 'loc' ([x, y]) must be provided.");
 
@@ -307,10 +315,12 @@ public static class InputTools
     [McpServerTool(Name = "Shortcut", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Send a keyboard shortcut, e.g. 'ctrl+c', 'alt+f4', 'win+printscreen', 'ctrl++' (Ctrl and the plus key).")]
     public static string Shortcut(
+        ControlGuard control,
         [Description("Key combination joined with '+', e.g. 'ctrl+c', 'alt+tab', 'win+d'")] string shortcut)
     {
         try
         {
+            control.Enter();
             var vkCodes = ParseShortcut(shortcut);
             var inputs = InputFactory.BuildShortcutInputs(vkCodes);
 

@@ -1,5 +1,6 @@
 using WindowsMcpNet.Tools;
 using WindowsMcpNet.Tests.TestSupport;
+using WindowsMcpNet.Services;
 using Xunit;
 
 namespace WindowsMcpNet.Tests.Tools;
@@ -13,7 +14,7 @@ public class AppToolsTests
     public async Task Ensure_EmptyName_ReturnsError()
     {
         var ds = new WindowsMcpNet.Services.DesktopService(NullLog);
-        var result = (await AppTools.App(ds, mode: AppMode.Ensure, name: "", ct: TestContext.Current.CancellationToken)).Text();
+        var result = (await AppTools.App(ControlGuard.Off, ds, mode: AppMode.Ensure, name: "", ct: TestContext.Current.CancellationToken)).Text();
         Assert.Contains("[ERROR]", result);
         Assert.Contains("'name' is required", result);
     }
@@ -22,7 +23,7 @@ public class AppToolsTests
     public async Task Status_EmptyName_ReturnsError()
     {
         var ds = new WindowsMcpNet.Services.DesktopService(NullLog);
-        var result = (await AppTools.App(ds, mode: AppMode.Status, name: "", ct: TestContext.Current.CancellationToken)).Text();
+        var result = (await AppTools.App(ControlGuard.Off, ds, mode: AppMode.Status, name: "", ct: TestContext.Current.CancellationToken)).Text();
         Assert.Contains("[ERROR]", result);
         Assert.Contains("'name' is required", result);
     }
@@ -44,7 +45,7 @@ public class AppToolsTests
     public async Task Status_FormatJson_NotRunning_ReturnsZeroMatches()
     {
         var ds = new WindowsMcpNet.Services.DesktopService(NullLog);
-        var result = (await AppTools.App(ds, mode: AppMode.Status,
+        var result = (await AppTools.App(ControlGuard.Off, ds, mode: AppMode.Status,
             name: $"definitely_not_a_real_app_{Guid.NewGuid():N}", format: OutputFormat.Json, ct: TestContext.Current.CancellationToken)).Text();
 
         using var doc = System.Text.Json.JsonDocument.Parse(result);
@@ -58,7 +59,7 @@ public class AppToolsTests
     {
         // Validation runs before format — error remains plain text, not JSON.
         var ds = new WindowsMcpNet.Services.DesktopService(NullLog);
-        var result = (await AppTools.App(ds, mode: AppMode.Status, name: "", format: OutputFormat.Json, ct: TestContext.Current.CancellationToken)).Text();
+        var result = (await AppTools.App(ControlGuard.Off, ds, mode: AppMode.Status, name: "", format: OutputFormat.Json, ct: TestContext.Current.CancellationToken)).Text();
         Assert.StartsWith("[ERROR]", result);
     }
 }

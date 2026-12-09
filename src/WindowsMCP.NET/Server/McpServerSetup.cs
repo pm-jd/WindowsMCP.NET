@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using WindowsMcpNet.Config;
 using WindowsMcpNet.Services;
 
 namespace WindowsMcpNet.Server;
@@ -62,6 +63,8 @@ public static class McpServerSetup
         services.AddSingleton<ObservationStore>();
         services.AddSingleton<IInputDriver, InputDriver>();
         services.AddSingleton<ActionExecutor>();
+        services.AddSingleton(sp => sp.GetService<AppConfig>()?.Control ?? new ControlConfig());
+        services.AddSingleton<ControlGuard>();
         return services;
     }
 

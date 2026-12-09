@@ -12,6 +12,17 @@ public sealed class AppConfig
     public HttpsConfig Https { get; set; } = new();
     public List<string> AllowedIps { get; set; } = [];
     public string LogLevel { get; set; } = "Information";
+    public ControlConfig Control { get; set; } = new();
+}
+
+/// <summary>Control status: refuse AI actions while the person at the machine uses the desktop, and show an
+/// overlay while the AI controls it.</summary>
+public sealed class ControlConfig
+{
+    public bool Enabled { get; set; } = true;
+    public int IdleTimeoutSeconds { get; set; } = 10;
+    public int AutoReleaseSeconds { get; set; } = 60;
+    public bool Overlay { get; set; } = true;
 }
 
 public sealed class HttpsConfig

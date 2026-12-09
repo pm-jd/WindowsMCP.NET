@@ -14,6 +14,7 @@ public static class AppTools
                  "mode: launch (start app), ensure (focus if running, else launch), " +
                  "status (check if running), switch (focus by window title), resize.")]
     public static async Task<CallToolResult> App(
+        ControlGuard control,
         DesktopService desktopService,
         [Description("Operation")] AppMode mode = AppMode.Launch,
         [Description("App name. For ensure/status: process name (e.g. 'notepad'); " +
@@ -33,6 +34,9 @@ public static class AppTools
     {
         try
         {
+            // status only reads; every other mode starts a process or moves/focuses a window
+            if (mode != AppMode.Status)
+                control.Enter();
             return mode switch
             {
                 AppMode.Launch => ToolHelpers.TextResult(await LaunchApp(desktopService, name, ct)),
