@@ -110,6 +110,13 @@ public sealed class ControlGuard
         Raise(changed);
     }
 
+    /// <summary>The server moved the cursor (<c>SetCursorPos</c>): re-anchor there, so the jump - and the
+    /// hook event it may cause - never counts as the person's movement.</summary>
+    internal void OnServerCursorMoved(Point p)
+    {
+        lock (_lock) _detector.SetAnchor(p, _clock());
+    }
+
     internal void OnUserButtonKeyOrWheel()
     {
         ControlOwner? changed = null;

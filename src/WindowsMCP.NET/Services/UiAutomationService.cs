@@ -22,8 +22,13 @@ public sealed class UiAutomationService : IDisposable
     {
         var desktop = _automation.GetDesktop();
         var children = desktop.FindAllChildren();
-        return children.Select(c => BuildNode(c, 0, maxDepth)).ToList();
+        return children
+            .Where(c => !IsServerProcess(c.Properties.ProcessId.ValueOrDefault))
+            .Select(c => BuildNode(c, 0, maxDepth)).ToList();
     }
+
+    /// <summary>The server's own windows (the control overlay) are never part of the UI tree.</summary>
+    internal static bool IsServerProcess(int pid) => pid == Environment.ProcessId;
 
     public AutomationElement? FindElementByName(string name, int minScore = 60)
     {

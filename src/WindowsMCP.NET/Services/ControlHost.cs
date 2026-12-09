@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -17,6 +16,10 @@ internal static class HookClassifier
 {
     public static bool IsOwn(nuint extraInfo) => extraInfo == InputTag.Value;
 
+    /// <summary>A move event the server caused: tagged, or the echo of one of its own recent <c>SetCursorPos</c>
+    /// calls (which carry no tag) at exactly a point it set.</summary>
+    public static bool IsOwnMove(nuint extraInfo, Point pt) => IsOwn(extraInfo) || ServerCursor.WasSetTo(pt);
+
     public static HookEvent ClassifyMouse(int message) => message switch
     {
         0x0200 => HookEvent.Move,                          // WM_MOUSEMOVE
@@ -32,28 +35,44 @@ internal static class HookClassifier
     };
 }
 
+/// <summary>Pure rules that keep the hooks alive: Windows removes a low-level hook whose callback took longer
+/// than <c>LowLevelHooksTimeout</c> without telling the application, and hooks cannot be installed while
+/// there is no interactive desktop.</summary>
+internal static class HookWatchdog
+{
+    public const uint StaleAfterMs = 2000;
+    public const long RetryEveryMs = 5000;
+
+    /// <summary>The system saw input (<c>GetLastInputInfo</c>) clearly later than the last event the hooks
+    /// saw (own events included): the hooks are gone. Both are <c>GetTickCount</c> values (wrap-safe).</summary>
+    public static bool IsStale(uint lastSystemInput, uint lastHookEvent) =>
+        unchecked((int)(lastSystemInput - lastHookEvent)) > StaleAfterMs;
+
+    public static bool ShouldRetryInstall(bool enabled, bool running, long msSinceLastAttempt) =>
+        enabled && !running && msSinceLastAttempt >= RetryEveryMs;
+}
+
 /// <summary>
-/// Runs the control thread: one STA thread with a message loop that owns the low-level mouse and keyboard hooks
-/// (feeding <see cref="ControlGuard"/>), a one-second timer for the guard's auto-release, and — through
-/// <see cref="Post"/> — any window work that must happen on it (the overlay). Started by both transports.
-/// The hook callbacks only classify and hand the event to the guard: Windows silently removes a low-level hook
-/// whose callback exceeds <c>LowLevelHooksTimeout</c>.
+/// Runs control status: the hook thread (a <see cref="StaLoop"/> that owns only the low-level mouse and keyboard
+/// hooks and a one-second timer for the guard's auto-release, the hook watchdog and install retries) and, apart
+/// from it, the overlay thread (the overlay windows). Started by both transports. The hook thread does nothing
+/// else: while it is busy every input event of the machine waits for it, and Windows silently removes a
+/// low-level hook whose callback exceeds <c>LowLevelHooksTimeout</c> - painting or creating windows there could
+/// cost the hook. The watchdog notices a removed hook (the system saw input the hook did not) and installs it
+/// again; while hooks cannot be installed (no interactive desktop, e.g. the session was locked at start) the
+/// install is retried every 5 s.
 /// </summary>
 public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config, ILogger<ControlHost> logger) : IHostedService, IDisposable
 {
-    private const uint WM_RUN_POSTED = InputHooks.WM_APP + 1;
-
     // The hook callbacks are static (unmanaged function pointers); there is one host per process.
     private static ControlGuard? s_guard;
     private static nint s_mouseHook, s_keyboardHook;
+    private static int s_lastHookEvent; // Environment.TickCount of the last event either hook saw (own included)
 
-    private readonly ConcurrentQueue<Action> _posted = new();
-    private readonly ManualResetEventSlim _ready = new();
-    private Thread? _thread;
+    private readonly StaLoop _hooks = new("WindowsMCP control hooks", logger);
+    private readonly StaLoop _overlayThread = new("WindowsMCP control overlay", logger);
     private ControlOverlay? _overlay;
-
-    /// <summary>The control thread's id once it runs (0 before).</summary>
-    public uint ThreadId { get; private set; }
+    private long _lastInstallAttempt;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -62,83 +81,63 @@ public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config,
             logger.LogInformation("Control status switched off");
             return Task.CompletedTask;
         }
-        _thread = new Thread(Run) { IsBackground = true, Name = "WindowsMCP control" };
-        _thread.SetApartmentState(ApartmentState.STA);
-        _thread.Start();
-        _ready.Wait(TimeSpan.FromSeconds(5), cancellationToken);
+
+        ServerCursor.MovedByServer = guard.OnServerCursorMoved;
+        _hooks.Start(InstallHooks, OnTimer, () =>
+        {
+            Unhook();
+            guard.SetHooksRunning(false, "the server is stopping");
+        });
+
+        if (!config.Overlay)
+            logger.LogInformation("Control overlay switched off");
+        else if (!OverlaySupport.IsSupported(Environment.OSVersion.Version.Build))
+            logger.LogWarning("Control overlay needs Windows 10 2004 (build 19041) or later; running without it");
+        else
+            _overlayThread.Start(
+                () => _overlay = new ControlOverlay(guard, _overlayThread.Post, logger),
+                onExit: () => _overlay?.Dispose());
         return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        if (_thread is null) return Task.CompletedTask;
-        InputHooks.PostThreadMessageW(ThreadId, InputHooks.WM_QUIT, 0, 0);
-        _thread.Join(TimeSpan.FromSeconds(2));
+        _overlayThread.Stop();
+        _hooks.Stop();
+        ServerCursor.MovedByServer = null;
         return Task.CompletedTask;
     }
 
-    public void Dispose() => _ready.Dispose();
-
-    /// <summary>Runs <paramref name="action"/> on the control thread. False when the thread does not run.</summary>
-    public bool Post(Action action)
+    public void Dispose()
     {
-        if (ThreadId == 0) return false;
-        _posted.Enqueue(action);
-        return InputHooks.PostThreadMessageW(ThreadId, WM_RUN_POSTED, 0, 0);
+        _hooks.Dispose();
+        _overlayThread.Dispose();
     }
 
-    private void Run()
+    /// <summary>Hook thread, once a second.</summary>
+    private void OnTimer()
     {
-        ThreadId = Kernel32.GetCurrentThreadId();
-        InputHooks.PeekMessageW(out _, 0, 0, 0, InputHooks.PM_NOREMOVE); // create the queue before Post is used
-        try
+        guard.Tick();
+
+        var sinceAttempt = Environment.TickCount64 - _lastInstallAttempt;
+        if (HookWatchdog.ShouldRetryInstall(guard.Enabled, guard.Active, sinceAttempt))
         {
             InstallHooks();
-            InputHooks.SetTimer(0, 0, 1000, 0);
-            if (config.Overlay && guard.Active)
-            {
-                try { _overlay = new ControlOverlay(guard, this, logger); }
-                catch (Exception ex) { logger.LogWarning(ex, "Control overlay could not be created"); }
-            }
-        }
-        finally
-        {
-            _ready.Set();
+            return;
         }
 
-        while (InputHooks.GetMessageW(out var msg, 0, 0, 0) > 0)
+        if (guard.Active && InputHooks.GetLastInputTick() is { } lastInput
+            && HookWatchdog.IsStale(lastInput, unchecked((uint)Volatile.Read(ref s_lastHookEvent))))
         {
-            if (msg.hwnd == 0 && msg.message == WM_RUN_POSTED)
-            {
-                RunPosted();
-                continue;
-            }
-            if (msg.hwnd == 0 && msg.message == InputHooks.WM_TIMER)
-            {
-                guard.Tick();
-                continue;
-            }
-            InputHooks.TranslateMessage(in msg);
-            InputHooks.DispatchMessageW(in msg);
-        }
-
-        RunPosted();
-        _overlay?.Dispose();
-        Unhook();
-        guard.SetHooksRunning(false, "the server is stopping");
-    }
-
-    private void RunPosted()
-    {
-        while (_posted.TryDequeue(out var action))
-        {
-            try { action(); }
-            catch (Exception ex) { logger.LogWarning(ex, "Control thread work item failed"); }
+            logger.LogWarning("The input hooks stopped receiving events (removed by Windows?): installing them again");
+            Unhook();
+            InstallHooks();
         }
     }
 
     private void InstallHooks()
     {
+        _lastInstallAttempt = Environment.TickCount64;
         if (User32.GetForegroundWindow() == 0)
         {
             guard.SetHooksRunning(false, "no interactive desktop (session disconnected or not rendered)");
@@ -165,6 +164,7 @@ public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config,
             return;
         }
 
+        Volatile.Write(ref s_lastHookEvent, Environment.TickCount);
         guard.SetHooksRunning(true, null);
         logger.LogInformation("Control status active (idle timeout {Idle} s, auto-release {Release} s)",
             guard.IdleTimeoutSeconds, guard.AutoReleaseSeconds);
@@ -183,6 +183,7 @@ public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config,
         // An exception escaping an UnmanagedCallersOnly method ends the process: swallow everything here.
         try
         {
+            Volatile.Write(ref s_lastHookEvent, Environment.TickCount);
             if (nCode >= 0 && s_guard is { } g)
                 OnMouse(g, (int)wParam, in *(InputHooks.MSLLHOOKSTRUCT*)lParam);
         }
@@ -192,11 +193,17 @@ public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config,
 
     private static void OnMouse(ControlGuard g, int message, in InputHooks.MSLLHOOKSTRUCT info)
     {
-        if (HookClassifier.IsOwn(info.dwExtraInfo)) return;
         switch (HookClassifier.ClassifyMouse(message))
         {
-            case HookEvent.Move: g.OnUserMouseMove(new Point(info.pt.X, info.pt.Y)); break;
-            case HookEvent.ButtonOrWheel: g.OnUserButtonKeyOrWheel(); break;
+            case HookEvent.Move:
+                var pt = new Point(info.pt.X, info.pt.Y);
+                // An own move is ignored: InputFactory.MoveCursor already re-anchored the guard at the new point, and
+                // a late echo must not move the anchor back to an older one.
+                if (!HookClassifier.IsOwnMove(info.dwExtraInfo, pt)) g.OnUserMouseMove(pt);
+                break;
+            case HookEvent.ButtonOrWheel:
+                if (!HookClassifier.IsOwn(info.dwExtraInfo)) g.OnUserButtonKeyOrWheel();
+                break;
         }
     }
 
@@ -205,6 +212,7 @@ public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config,
     {
         try
         {
+            Volatile.Write(ref s_lastHookEvent, Environment.TickCount);
             if (nCode >= 0 && s_guard is { } g)
             {
                 ref readonly var info = ref *(InputHooks.KBDLLHOOKSTRUCT*)lParam;

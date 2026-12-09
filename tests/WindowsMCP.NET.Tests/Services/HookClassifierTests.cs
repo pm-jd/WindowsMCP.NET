@@ -34,4 +34,42 @@ public class HookClassifierTests
     [InlineData(0x0101, HookEvent.Ignore)]        // WM_KEYUP
     [InlineData(0x0105, HookEvent.Ignore)]        // WM_SYSKEYUP
     public void KeyboardMessages(int message, HookEvent expected) => Assert.Equal(expected, HookClassifier.ClassifyKeyboard(message));
+
+    [Fact]
+    public void ServerCursorEcho_IsOwnMove_EvenWhenItArrivesAfterTheNextJump()
+    {
+        ServerCursor.Expect(new System.Drawing.Point(260, 270));
+        ServerCursor.Expect(new System.Drawing.Point(540, 330)); // the next jump before the hook saw the first echo
+        Assert.True(HookClassifier.IsOwnMove(0, new System.Drawing.Point(260, 270)));
+        Assert.True(HookClassifier.IsOwnMove(0, new System.Drawing.Point(540, 330)));
+        Assert.False(HookClassifier.IsOwnMove(0, new System.Drawing.Point(541, 330)));
+        Assert.True(HookClassifier.IsOwnMove(InputTag.Value, new System.Drawing.Point(1, 1)));
+    }
+
+    [Fact]
+    public void ServerCursor_ForgetsOldPoints()
+    {
+        ServerCursor.Expect(new System.Drawing.Point(-7, -7));
+        for (var i = 0; i < ServerCursor.Remembered; i++) ServerCursor.Expect(new System.Drawing.Point(i, 3));
+        Assert.False(ServerCursor.WasSetTo(new System.Drawing.Point(-7, -7)));
+        Assert.True(ServerCursor.WasSetTo(new System.Drawing.Point(0, 3)));
+    }
+
+    [Theory]
+    [InlineData(10_000u, 10_000u, false)]  // the hook saw the last input
+    [InlineData(11_999u, 10_000u, false)]  // within 2 s
+    [InlineData(12_001u, 10_000u, true)]   // the system had input the hook did not see
+    [InlineData(9_000u, 10_000u, false)]   // last input before the last hook event
+    [InlineData(500u, 4_294_966_000u, false)] // tick counter wrapped: 1796 ms later
+    [InlineData(5_000u, 4_294_966_000u, true)] // wrapped: 6296 ms later
+    public void Watchdog_NoticesADeadHook(uint lastSystemInput, uint lastHookEvent, bool stale)
+        => Assert.Equal(stale, HookWatchdog.IsStale(lastSystemInput, lastHookEvent));
+
+    [Theory]
+    [InlineData(true, false, 5000, true)]
+    [InlineData(true, false, 4999, false)]
+    [InlineData(true, true, 99999, false)]
+    [InlineData(false, false, 99999, false)]
+    public void HooksAreRetried_WhileEnabledAndNotRunning(bool enabled, bool running, long msSinceLastAttempt, bool retry)
+        => Assert.Equal(retry, HookWatchdog.ShouldRetryInstall(enabled, running, msSinceLastAttempt));
 }

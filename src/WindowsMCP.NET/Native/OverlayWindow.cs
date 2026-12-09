@@ -28,6 +28,10 @@ internal sealed partial class OverlayWindow : IDisposable
 
     public nint Handle => _form.Handle;
 
+    /// <summary>Whether <c>SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)</c> succeeded. Never show a window
+    /// for which it did not: before Windows 10 2004 the flag acts as <c>WDA_MONITOR</c> (black in captures).</summary>
+    public bool ExcludedFromCapture => _form.ExcludedFromCapture;
+
     public void Show() => _form.Visible = true;
 
     public void Hide() => _form.Visible = false;
@@ -37,6 +41,8 @@ internal sealed partial class OverlayWindow : IDisposable
     private sealed class OverlayForm : Form
     {
         private readonly bool _withBar;
+
+        public bool ExcludedFromCapture { get; private set; }
 
         public OverlayForm(Rectangle bounds, bool withBar)
         {
@@ -67,9 +73,9 @@ internal sealed partial class OverlayWindow : IDisposable
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // Windows 10 2004+; older systems ignore the flag (the call fails) — then the overlay
-            // would be visible in captures, which is why the spec requires this build.
-            SetWindowDisplayAffinity(Handle, WDA_EXCLUDEFROMCAPTURE);
+            // Windows 10 2004+. Before that the flag acts as WDA_MONITOR (the window is black in captures),
+            // which is why ControlHost does not create the overlay there and ControlOverlay checks the result.
+            ExcludedFromCapture = SetWindowDisplayAffinity(Handle, WDA_EXCLUDEFROMCAPTURE);
         }
 
         // Never take the mouse, even where the frame is opaque.

@@ -98,6 +98,13 @@ public sealed class TakeoverDetector
     public bool OnButtonKeyOrWheel() => true;
 
     public void ResetAnchor() => _anchor = null;
+
+    /// <summary>The server put the cursor at <paramref name="p"/>: movement is measured from there.</summary>
+    public void SetAnchor(Point p, TimeSpan now)
+    {
+        _anchor = p;
+        _lastMove = now;
+    }
 }
 
 public static class ControlText

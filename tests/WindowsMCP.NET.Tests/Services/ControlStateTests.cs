@@ -132,4 +132,14 @@ public class ControlStateTests
         => Assert.Equal(
             "the user took over the desktop 3 s ago — AI may act again after 7 s without user input (see ControlStatus)",
             ControlText.Refusal(new ControlDecision(false, T(3.4), T(6.2))));
+
+    [Fact]
+    public void SetAnchor_MakesThatPointTheReference()
+    {
+        var d = new TakeoverDetector();
+        d.OnMouseMove(new Point(100, 100), T(0));
+        d.SetAnchor(new Point(600, 100), T(0.1)); // the server moved the cursor there
+        Assert.False(d.OnMouseMove(new Point(601, 100), T(0.2)));
+        Assert.True(d.OnMouseMove(new Point(615, 100), T(0.3)));
+    }
 }

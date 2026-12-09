@@ -13,6 +13,45 @@ internal static class InputTag
     public const nuint Value = 0x574D4350;
 }
 
+/// <summary>
+/// The points the server last set the cursor to (see <see cref="InputFactory.MoveCursor"/>). Several are kept: the
+/// hook sees the move event of a <c>SetCursorPos</c> asynchronously, so the echo of one jump can arrive after the
+/// next jump was made (MultiSelect over several targets). Lock-free, read from the hook callback.
+/// </summary>
+internal static class ServerCursor
+{
+    public const int Remembered = 16;
+    private const long None = long.MinValue;
+    private static readonly long[] s_points = CreateEmpty();
+    private static int s_next = -1;
+
+    /// <summary>Set by the control host: tells the guard that the server moved the cursor.</summary>
+    public static Action<System.Drawing.Point>? MovedByServer { get; set; }
+
+    public static void Expect(System.Drawing.Point p)
+    {
+        var slot = (int)((uint)Interlocked.Increment(ref s_next) % Remembered);
+        Interlocked.Exchange(ref s_points[slot], Pack(p));
+    }
+
+    public static bool WasSetTo(System.Drawing.Point p)
+    {
+        var packed = Pack(p);
+        for (var i = 0; i < Remembered; i++)
+            if (Interlocked.Read(ref s_points[i]) == packed) return true;
+        return false;
+    }
+
+    private static long Pack(System.Drawing.Point p) => ((long)p.X << 32) | (uint)p.Y;
+
+    private static long[] CreateEmpty()
+    {
+        var a = new long[Remembered];
+        Array.Fill(a, None);
+        return a;
+    }
+}
+
 internal static class InputFactory
 {
     private const ushort VK_TAB = 0x09;
@@ -124,12 +163,25 @@ internal static class InputFactory
 
     public static void Click(uint downFlag, uint upFlag) => Send(Mouse(downFlag), Mouse(upFlag));
 
+    /// <summary>
+    /// Every cursor move of the server goes through here. <c>SetCursorPos</c> takes no <c>dwExtraInfo</c> tag, so
+    /// the point is announced first (<see cref="ServerCursor"/>): the low-level hook then recognises the move event
+    /// it may cause as the server's, and the control guard measures the person's movement from the new point.
+    /// </summary>
+    public static void MoveCursor(int x, int y)
+    {
+        var p = new System.Drawing.Point(x, y);
+        ServerCursor.Expect(p);
+        User32.SetCursorPos(x, y);
+        ServerCursor.MovedByServer?.Invoke(p);
+    }
+
     /// <summary>Moves the cursor and performs a single left click in one atomic <c>SendInput</c> batch —
     /// the common case of <c>InputTools.Click</c>'s mouse path and the pattern-fallback click in
     /// <c>ActionExecutor</c>.</summary>
     public static void LeftClickAt(int x, int y)
     {
-        User32.SetCursorPos(x, y);
+        MoveCursor(x, y);
         Click(User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP);
     }
 

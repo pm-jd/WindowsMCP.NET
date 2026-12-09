@@ -145,4 +145,15 @@ public class ControlGuardTests
         await Task.WhenAll(workers);
         Assert.True(guard.Snapshot().Owner is ControlOwner.Ai or ControlOwner.User);
     }
+
+    [Fact]
+    public void ServerCursorJump_AfterAJitterAnchor_ThenNudge_IsNoTakeover()
+    {
+        var (guard, _) = Active();
+        guard.Enter();
+        guard.OnUserMouseMove(new Point(100, 100)); // jitter while the tool reads the UI: anchor at the old place
+        guard.OnServerCursorMoved(new Point(600, 400)); // SetCursorPos of the same action
+        guard.OnUserMouseMove(new Point(601, 400)); // 1 px jitter at the new place
+        guard.Enter();
+    }
 }
