@@ -110,6 +110,13 @@ Keeping it out of the AI's own view:
 - `WindowHit`: a layered, click-through window is skipped by hit-testing — **to be verified with a live test**.
   If it is not, the overlay is a frame at the screen edges only, without the bar over content.
 
+**Spike result (2026-12-09, Windows 10 22H2, one 1920×1080 display): the bar is allowed.** With the overlay shown
+(visible, ex-style `0x080900A8`, affinity `0x11`): `GetAncestor(WindowFromPoint(bar centre), GA_ROOT)` is the window
+below; a `Screenshot` contains no frame or bar pixel; `Observe(scope=desktop)` and `ListWindows` do not list it
+(untitled); an element-id `Click` on a button lying under the bar was executed via the mouse and the button received
+the click. The overlay also answers `WM_NCHITTEST` with `HTTRANSPARENT`. `WindowCompositor` already skips
+click-through layered windows.
+
 ### Configuration
 
 Section `control` in the existing config file: `enabled` (true), `idle_timeout_seconds` (10),
