@@ -5,6 +5,8 @@
     <OutputType>Exe</OutputType>
     <!-- xunit.v3 test hosts are executables; allow referencing the self-contained server exe (NETSDK1151). -->
     <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <!-- WindowCompositorTests reads a bitmap's native handle without calling GDI+ (Pointer.Unbox). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

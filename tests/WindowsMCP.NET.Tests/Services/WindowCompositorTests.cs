@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Reflection;
 using WindowsMcpNet.Services;
 using Xunit;
 
@@ -183,18 +184,16 @@ public class WindowCompositorTests
             () => throw new InvalidOperationException("render failed"), TimeSpan.FromSeconds(30), out _));
     }
 
-    private static bool IsDisposed(Bitmap bitmap)
-    {
-        try
-        {
-            _ = bitmap.Width;
-            return false;
-        }
-        catch (ArgumentException)
-        {
-            return true;
-        }
-    }
+    // The late image is disposed on another thread while the test polls. Any GDI+ call (bitmap.Width) can
+    // overlap that Dispose: GDI+ then reports "in use elsewhere", or the call reaches the freed image and the
+    // test host fails fast. Reading the handle field calls nothing; Dispose clears it only after
+    // GdipDisposeImage has returned.
+    private static readonly FieldInfo NativeImage =
+        typeof(Image).GetField("_nativeImage", BindingFlags.NonPublic | BindingFlags.Instance)
+        ?? throw new MissingFieldException(typeof(Image).FullName, "_nativeImage");
+
+    private static unsafe bool IsDisposed(Bitmap bitmap) =>
+        Pointer.Unbox(NativeImage.GetValue(bitmap)!) == null;
 
     private static Bitmap Filled(int width, int height, Color color, PixelFormat format)
     {
