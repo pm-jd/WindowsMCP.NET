@@ -87,36 +87,38 @@ public sealed class DesktopService
     }
 
     /// <summary>
-    /// Brings a window to the foreground using the AttachThreadInput Win32 workaround
-    /// to bypass foreground-lock restrictions common in remote/automation scenarios.
-    /// Returns true if SetForegroundWindow succeeded; false indicates a soft failure
-    /// (window may still have flashed in taskbar).
+    /// Brings a window to the foreground. Windows lets <c>SetForegroundWindow</c> through only
+    /// for a thread that shares input state with the current foreground window, so the calling
+    /// thread is attached to the thread of the window that is in front now (not to the target's
+    /// thread, which holds no foreground right). Returns whether the window is in front
+    /// afterwards; false means the foreground lock held (the window may flash in the taskbar).
     /// </summary>
     public bool BringToForeground(nint hWnd)
     {
         if (User32.IsIconic(hWnd))
             User32.ShowWindow(hWnd, User32.SW_RESTORE);
 
-        uint currentThread = Kernel32.GetCurrentThreadId();
-        uint targetThread  = User32.GetWindowThreadProcessId(hWnd, out _);
+        nint foreground = User32.GetForegroundWindow();
+        if (foreground == hWnd)
+            return true;
 
-        if (currentThread == targetThread)
-        {
-            return User32.SetForegroundWindow(hWnd);
-        }
+        uint currentThread    = Kernel32.GetCurrentThreadId();
+        uint foregroundThread = foreground == 0 ? 0 : User32.GetWindowThreadProcessId(foreground, out _);
 
-        bool attached = User32.AttachThreadInput(currentThread, targetThread, true);
+        bool attached = foregroundThread != 0 && foregroundThread != currentThread
+            && User32.AttachThreadInput(currentThread, foregroundThread, true);
         try
         {
-            bool ok = User32.SetForegroundWindow(hWnd);
+            User32.SetForegroundWindow(hWnd);
             User32.BringWindowToTop(hWnd);
-            return ok;
         }
         finally
         {
             if (attached)
-                User32.AttachThreadInput(currentThread, targetThread, false);
+                User32.AttachThreadInput(currentThread, foregroundThread, false);
         }
+
+        return User32.GetForegroundWindow() == hWnd;
     }
 
     public WindowInfo? SwitchToWindow(string name)
@@ -129,10 +131,10 @@ public sealed class DesktopService
 
         if (best.Score < 60) return null;
 
-        var hWnd = best.Window.Handle;
-        User32.ShowWindow(hWnd, User32.SW_RESTORE);
-        User32.SetForegroundWindow(hWnd);
-        _logger.LogInformation("Switched to window: {Title}", best.Window.Title);
+        if (BringToForeground(best.Window.Handle))
+            _logger.LogInformation("Switched to window: {Title}", best.Window.Title);
+        else
+            _logger.LogWarning("Window {Title} did not come to the foreground", best.Window.Title);
         return best.Window;
     }
 
