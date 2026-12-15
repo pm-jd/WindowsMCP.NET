@@ -29,6 +29,23 @@
   </ItemGroup>
 
 
+  <!-- The exe ships the runtime packs the SDK resolves, not the runtime installed on the build
+       machine. Releases 2026.12.5-2026.12.7 were built on a runner that had runtime 10.0.16 installed
+       and still bundled 10.0.15 (deps.json in the exe). So the floor is checked on the resolved packs.
+       10.0.16 fixes CVE-2026-128145 and CVE-2026-136570 (System.Text.Json DoS); the server parses
+       JSON-RPC from the network. Raise the floor with each security patch of the runtime. -->
+  <PropertyGroup>
+    <MinimumRuntimePackVersion>10.0.16</MinimumRuntimePackVersion>
+  </PropertyGroup>
+
+  <Target Name="EnsureMinimumRuntimePack" AfterTargets="ResolveFrameworkReferences"
+          Condition="'$(SelfContained)' == 'true'">
+    <Error Condition="'@(ResolvedRuntimePack)' == ''"
+           Text="No runtime pack was resolved for this self-contained build, so its runtime version cannot be checked against $(MinimumRuntimePackVersion)." />
+    <Error Condition="$([MSBuild]::VersionLessThan('%(ResolvedRuntimePack.NuGetPackageVersion)', '$(MinimumRuntimePackVersion)'))"
+           Text="%(ResolvedRuntimePack.Identity) %(ResolvedRuntimePack.NuGetPackageVersion) would be bundled, but at least $(MinimumRuntimePackVersion) is required (security fixes). The .NET SDK in use ($(NETCoreSdkVersion)) is too old: install a newer SDK; global.json names the minimum." />
+  </Target>
+
   <!-- Inject GitHub PAT into UpdateChecker.cs at compile time -->
   <Target Name="InjectGitHubPat" BeforeTargets="CoreCompile">
     <ItemGroup>
