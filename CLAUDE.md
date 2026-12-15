@@ -115,3 +115,4 @@ tests/
 - GitHub Actions on push to master: build, test, publish, create GitHub release
 - CalVer versioning: `YYYY.MM.patch` (auto-incremented)
 - PAT injection via MSBuild: `-p:GitHubPat=<token>` replaces `%%GITHUB_PAT%%` in UpdateChecker.cs
+- Runtime guard: the exe is self-contained, so both workflows run `.github/scripts/Assert-RuntimePackVersion.ps1` after `setup-dotnet`; it fails when the runtime packs publish would bundle are below `-MinimumVersion` (10.0.16). Raise that default when a .NET security patch must reach the next release

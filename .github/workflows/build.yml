@@ -18,6 +18,12 @@ jobs:
       with:
         dotnet-version: '10.0.x'
 
+    # Self-contained: the exe ships the runtime packs this SDK resolves. Fail before building
+    # when they are older than the minimum in the script (security patches, see its header).
+    - name: Check bundled .NET runtime version
+      shell: pwsh
+      run: ./.github/scripts/Assert-RuntimePackVersion.ps1
+
     - name: Restore
       run: dotnet restore WindowsMCP.NET.slnx
 
