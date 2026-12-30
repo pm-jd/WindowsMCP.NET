@@ -112,6 +112,23 @@ public class ToolSchemaTests(McpToolsFixture fixture)
         Assert.Equal(300, Prop("Observe", "max_elements").GetProperty("default").GetInt32());
     }
 
+    // --- annotations ---
+
+    /// <summary>Claude Code runs the read-only calls of one message in parallel: with the hint a Screenshot or
+    /// Observe sent right after a Wait/WaitFor was done before the wait had ended and showed the old state.</summary>
+    [Theory]
+    [InlineData("Wait")]
+    [InlineData("WaitFor")]
+    public void WaitingTools_AreNotMarkedReadOnly_SoClientsDoNotRunThemInParallel(string tool)
+    {
+        var annotations = fixture.Tools[tool].ProtocolTool.Annotations;
+
+        Assert.NotNull(annotations);
+        Assert.False(annotations.ReadOnlyHint);
+        Assert.False(annotations.DestructiveHint); // the protocol default is true once a tool is not read-only
+        Assert.True(annotations.IdempotentHint);
+    }
+
     // --- wire format: what the schema advertises must be what the argument binder accepts ---
 
     [Theory]

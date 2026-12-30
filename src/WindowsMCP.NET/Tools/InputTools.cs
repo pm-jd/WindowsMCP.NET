@@ -345,7 +345,9 @@ public static class InputTools
         }
     }
 
-    [McpServerTool(Name = "Wait", ReadOnly = true, Idempotent = true)]
+    // Not marked read-only although it changes nothing: Claude Code runs the read-only calls of one message in
+    // parallel, so a Screenshot sent right after a Wait was taken before the wait had ended.
+    [McpServerTool(Name = "Wait", ReadOnly = false, Destructive = false, Idempotent = true)]
     [Description("Wait for a specified duration in seconds.")]
     public static async Task<string> Wait(
         [Description("Duration in seconds to wait (max 10)")] int duration,
