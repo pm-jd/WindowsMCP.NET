@@ -39,7 +39,7 @@ public static class McpServerSetup
     public const string Instructions = """
         WindowsMCP.NET drives a Windows desktop remotely. Efficient workflow:
         - Start with Context (default: active window + screenshot). Include "ui_tree" to get numbered element labels, then target labels in Click/Type/Perform instead of raw coordinates.
-        - Batch UI steps with Perform (click, type, shortcut, scroll, move, wait in one call). It returns per-step results plus a screenshot.
+        - Batch UI steps with Perform (click, type, shortcut, scroll, move, wait in one call). It returns per-step results plus a screenshot taken once the screen has stopped changing — do not append a wait step for that.
         - For precise UI work call Observe (compact state of the foreground app with stable element ids) and pass ids as "element" to Click/Type/Perform; results report effect=changed/unchanged.
         - To wait for the UI (a dialog, a text, an element becoming enabled, the window settling) call WaitFor instead of repeated Wait + Screenshot/Observe: it checks on the server and returns as soon as the condition holds, or [TIMEOUT after Ns] with the last state.
         - Screenshot/Snapshot capture the primary display; pass display=<index> for another or region=[left, top, right, bottom] for just the area that matters (fewer tokens). DisplayInventory lists the displays with bounds, work area and DPI. An image not starting at screen (0, 0) comes with a note giving its screen area.
@@ -59,6 +59,7 @@ public static class McpServerSetup
         services.AddSingleton<DesktopService>();
         services.AddSingleton<CaptureSuspension>();
         services.AddSingleton<ScreenCaptureService>();
+        services.AddSingleton<ScreenSettler>();
         services.AddSingleton<UiAutomationService>();
         services.AddSingleton<UiTreeService>();
         services.AddSingleton<ObservationService>();

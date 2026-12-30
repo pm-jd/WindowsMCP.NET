@@ -98,6 +98,7 @@ public class ToolSchemaTests(McpToolsFixture fixture)
 
         Assert.DoesNotContain("ct", names);
         Assert.DoesNotContain("progress", names);
+        Assert.DoesNotContain("settler", names);
         Assert.DoesNotContain(names, n => n.EndsWith("Service", StringComparison.Ordinal));
     }
 

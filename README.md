@@ -57,7 +57,7 @@ Add the displayed JSON to your Claude Code settings:
 | **Apps** | App (launch, ensure, status, switch, resize) |
 | **System** | PowerShell, Process, Registry |
 | **Data** | Clipboard, FileSystem |
-| **UI** | Perform (batched action chains), MultiSelect, MultiEdit |
+| **UI** | Perform (batched action chains, returns a screenshot once the screen has stopped changing), MultiSelect, MultiEdit |
 | **Other** | Notification, Scrape |
 
 ## Observe, then act by element id

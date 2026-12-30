@@ -136,6 +136,18 @@ public sealed class ScreenCaptureService
         }
     }
 
+    /// <summary>A plain screen copy for comparing pictures, or null when the screen cannot be copied. Never composes
+    /// the windows: that takes longer than what the comparison is meant to save. The caller owns the bitmap.</summary>
+    internal Bitmap? TryCopyScreen(Rectangle bounds)
+    {
+        using var overlayHidden = _suspension.Suspend();
+        try { return _grabScreen(bounds); }
+        catch (Win32Exception) { return null; }
+    }
+
+    /// <summary>Keeps the control overlay hidden across several captures, so it does not flicker between them.</summary>
+    internal CaptureSuspension.Scope HideOverlay() => _suspension.Suspend();
+
     internal static string CompositedNote(int windowCount, Size size, int unansweredCount = 0) =>
         "Composited screenshot: this session has no display (RDP disconnected or the RDP window minimized), so " +
         $"the image was assembled from {windowCount} windows rendered one by one. Minimized windows are missing, and " +

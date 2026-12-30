@@ -48,13 +48,13 @@ public static class SnapshotTools
     }
 
     [McpServerTool(Name = "Screenshot", ReadOnly = true, Idempotent = true)]
-    [Description("Fast screenshot using cached UI element labels. Captures the primary display, another one (display) " +
+    [Description("Fast screenshot with the element labels of the last Snapshot or Context, if there are any. Captures the primary display, another one (display) " +
                  "or a rectangle (region) — a region saves tokens when you know which area matters. When the image " +
                  "does not start at screen (0, 0) a text block gives its screen area: add its left/top to image coordinates.")]
     public static IList<ContentBlock> Screenshot(
         UiTreeService uiTreeService,
         ScreenCaptureService captureService,
-        [Description("Overlay cached element labels on the screenshot")] bool use_annotation = true,
+        [Description("Overlay the labels of the last Snapshot or Context (never reads the UI tree itself)")] bool use_annotation = true,
         [Description("Display index from DisplayInventory (null = primary)")] int? display = null,
         [Description("Screen rectangle [left, top, right, bottom] in physical pixels to capture instead of a whole display " +
                      "(takes precedence over display; one outside the screen is an error, see DisplayInventory)")] int[]? region = null)
