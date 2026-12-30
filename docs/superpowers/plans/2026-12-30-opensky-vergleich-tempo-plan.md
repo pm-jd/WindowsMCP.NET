@@ -1,7 +1,7 @@
 # Opensky-Vergleich und Plan für schnellere UI-Steuerung
 
 **Datum:** 2026-12-30
-**Status:** Recherche fertig. A1 ist ausgeliefert (2026.12.9) und in Claude Code gegengeprüft. A2 ist im Code umgesetzt und mit Unit-Tests geprüft. Alles Weitere wartet auf Freigabe
+**Status:** Recherche fertig. A1 ist ausgeliefert (2026.12.9) und in Claude Code gegengeprüft. A2 ist ausgeliefert (2026.12.10). A4 ist im Code umgesetzt und mit Unit-Tests geprüft. Alles Weitere wartet auf Freigabe
 **Stand WindowsMCP.NET:** `b0f3f78` (`origin/master`)
 **Stand Opensky:** Tag `v0.9.19`, Commit `5d243b03eb13c60502d82429456b4be5155cf2e1` (<https://github.com/saadkamal/opensky>)
 
@@ -154,7 +154,7 @@ Bei allen Maßnahmen wird nur die Idee übernommen, kein Code. Zur Lizenz siehe 
 
 - **Nutzen:** Kein Klick mehr in einen Dialog, der mitten in der Kette aufgegangen ist. Das schließt eine Lücke bei Koordinaten, die Element-Ids nicht haben.
 - **Beleg:** Der Weg über `loc` klickt ohne Fensterprüfung (`InputTools.cs:82-85`) [G]. In lokalen Sitzungen gingen 242 von 251 Klicks über Koordinaten und 8 über Element-Ids [M]. Opensky bricht den Plan in diesem Fall ab (`app/controls/guard.js:60-67`) [G].
-- **Änderung:** `Perform` merkt sich beim ersten Koordinaten-Klick das Vordergrundfenster. Wechselt es, wird der nächste Koordinaten-Klick nicht gesendet. Die Kette endet mit einem Bild und einer klaren Meldung. Tasten bleiben erlaubt, damit `win+r` und Tippen weiter funktionieren. Abschaltbar mit `stop_on_window_change=false`.
+- **Änderung:** `Perform` merkt sich bei jedem Koordinaten-Klick das Vordergrundfenster, das angeklickte Fenster und dessen Besitzer. (Bei der Umsetzung erweitert: Nur das Vordergrundfenster vor dem ersten Klick zu merken, hätte jede Kette gestoppt, deren erster Klick das Zielfenster erst nach vorn holt.) Kommt ein anderes Fenster nach vorn, wird der nächste Koordinaten-Klick nicht gesendet. Die Kette endet mit einem Bild und einer klaren Meldung. Tasten bleiben erlaubt, damit `win+r` und Tippen weiter funktionieren. Abschaltbar mit `stop_on_window_change=false`.
 - **Dateien:** `Tools/PerformTools.cs`, `PerformToolsTests`, `CLAUDE.md`
 - **Aufwand:** klein. **Risiko:** Ketten, die absichtlich über Fenster hinweg klicken, brauchen den Schalter.
 - **Abnahme:** Tests mit gespieltem Fensterwechsel: Klick wird gestoppt, Taste nicht, mit Schalter läuft alles durch.
@@ -337,7 +337,7 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 
 **Stufe 2 — Runden sparen**
 - [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. M2 auf dem Testrechner steht aus
-- [ ] 5. A4: Stopp bei Fensterwechsel
+- [x] 5. A4: Stopp bei Fensterwechsel
 - [ ] 6. A3: `look` für `Perform`, danach für die Einzelwerkzeuge
 - [ ] 7. C2: Anweisungen anpassen, M1 wiederholen
 
