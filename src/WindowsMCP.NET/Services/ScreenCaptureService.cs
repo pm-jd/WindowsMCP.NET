@@ -174,8 +174,12 @@ public sealed class ScreenCaptureService
         }
     }
 
+    /// <summary>Draws the labels on a PNG. Without labels the same bytes come back: decoding and encoding a full
+    /// screen again takes about 70 ms.</summary>
     public byte[] AnnotateScreenshot(byte[] pngBytes, IReadOnlyList<(int X, int Y, string Label)> annotations)
     {
+        if (annotations.Count == 0) return pngBytes;
+
         using var ms = new MemoryStream(pngBytes);
         using var bitmap = new Bitmap(ms);
         using var graphics = Graphics.FromImage(bitmap);

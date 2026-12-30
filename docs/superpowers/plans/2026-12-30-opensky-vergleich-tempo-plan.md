@@ -192,6 +192,7 @@ Bei allen Maßnahmen wird nur die Idee übernommen, kein Code. Zur Lizenz siehe 
 
 ### B4 — Hängende Programme schneller aufgeben
 
+- **Ergebnis (2026-12-30): geprüft und verworfen.** Mit eigenen Testfenstern gemessen: Fragt der Server ein Fenster ab, dessen Programm blockiert, kommt der Fehler schon mit den Standardwerten nach 2,0 bis 3,5 s (`ConnectionTimeout` 2 s), auch wenn das Programm vorher schon gelesen wurde oder ein `Invoke` einen Dialog offen hält. Die 20 s entstehen nur bei einer Abfrage an ein bereits gemerktes Element (20,8 s), danach scheitert alles sofort. Eine Vorabfrage mit kurzem Limit brachte keinen Gewinn. Beide Limits gelten für den ganzen Prozess, eine eigene Instanz trennt sie nicht. Ein pauschal kürzeres `TransactionTimeout` würde langsame, gesunde Programme abschneiden (3D-Programm: 4,8 s). Woher die 21,7 s unten kamen, ist nicht geklärt.
 - **Nutzen:** `Observe` und die Prüfung hängen nicht mehr über 20 s an einem Fenster.
 - **Beleg:** Ein nicht antwortendes Fenster kostete 21,7 s trotz 5 s Budget [M]. Das Budget wird nur zwischen Fenstern geprüft (`ObservationService.cs:342`) [G]. FlaUI wartet je Anfrage standardmäßig 20 s (`TransactionTimeout`) [G].
 - **Änderung:** `TransactionTimeout` der lesenden Instanz auf etwa 5 s setzen. Vorher klären, ob Pattern-Aufrufe über dieselbe Instanz laufen und ihre eigene 2-s-Regel (`PatternCall.cs:32`) unberührt bleibt.
@@ -332,17 +333,19 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 **Stufe 1 — Fehler beheben**
 - [x] 1a. A1: Markierung von `Wait` und `WaitFor`, Test
 - [x] 1b. A1: Gegenprobe in Claude Code nach der Installation
-- [ ] 2. B2: kein zweites PNG
+- [x] 2. B2: kein zweites PNG
 - [ ] 3. M1 und M2 als Ausgangswert auf dem Testrechner
 
 **Stufe 2 — Runden sparen**
 - [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. M2 auf dem Testrechner steht aus
 - [x] 5. A4: Stopp bei Fensterwechsel
 - [x] 6. A3: `look` für `Perform` und die Einzelwerkzeuge
-- [ ] 7. C2: Anweisungen anpassen, M1 wiederholen
+- [x] 7a. C2: Anweisungen anpassen
+- [ ] 7b. M1 wiederholen
 
 **Stufe 3 — Lokale Zeit senken**
-- [ ] 8. M4, danach B3, B4 und B5 einzeln
+- [ ] 8a. Neu: Sichtbarkeitsprüfung in `Observe` beschleunigen (Electron-App B: 4,7 von 5,1 s), sie bremst auch `look=state`
+- [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
 
