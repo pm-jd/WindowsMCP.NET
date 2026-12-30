@@ -37,6 +37,10 @@ public class ToolSchemaTests(McpToolsFixture fixture)
     [InlineData("WaitFor", "condition", "text_exists", "text_gone", "window_exists", "window_gone", "active_window",
         "element_exists", "element_gone", "element_enabled", "focused_element", "changed", "idle")]
     [InlineData("WaitFor", "scope", "foreground", "process", "desktop")]
+    [InlineData("Click", "look", "none", "image", "state", "both")]
+    [InlineData("Type", "look", "none", "image", "state", "both")]
+    [InlineData("Scroll", "look", "none", "image", "state", "both")]
+    [InlineData("Shortcut", "look", "none", "image", "state", "both")]
     public void EnumeratedParameters_ExposeAllowedValues(string tool, string param, params string[] expected)
     {
         var values = EnumValues(Prop(tool, param));
@@ -91,6 +95,10 @@ public class ToolSchemaTests(McpToolsFixture fixture)
     [InlineData("Wait")]
     [InlineData("WaitFor")]
     [InlineData("Perform")]
+    [InlineData("Click")]
+    [InlineData("Type")]
+    [InlineData("Scroll")]
+    [InlineData("Shortcut")]
     [InlineData("App")]
     public void InfrastructureParameters_DoNotLeakIntoSchema(string tool)
     {
@@ -98,7 +106,7 @@ public class ToolSchemaTests(McpToolsFixture fixture)
 
         Assert.DoesNotContain("ct", names);
         Assert.DoesNotContain("progress", names);
-        Assert.DoesNotContain("settler", names);
+        Assert.DoesNotContain("looker", names);
         Assert.DoesNotContain(names, n => n.EndsWith("Service", StringComparison.Ordinal));
     }
 
@@ -112,6 +120,11 @@ public class ToolSchemaTests(McpToolsFixture fixture)
         Assert.Equal(300, parameter.DefaultValue);
         Assert.Equal(300, Prop("Observe", "max_elements").GetProperty("default").GetInt32());
     }
+
+    [Fact]
+    public void PerformsLook_IsOptional_AndListsItsValues() =>
+        Assert.Superset(new HashSet<string> { "none", "image", "state", "both" },
+            Prop("Perform", "look").GetProperty("enum").EnumerateArray().Select(e => e.GetString() ?? "null").ToHashSet());
 
     // --- annotations ---
 

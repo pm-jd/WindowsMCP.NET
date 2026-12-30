@@ -1,7 +1,7 @@
 # Opensky-Vergleich und Plan für schnellere UI-Steuerung
 
 **Datum:** 2026-12-30
-**Status:** Recherche fertig. A1 ist ausgeliefert (2026.12.9) und in Claude Code gegengeprüft. A2 ist ausgeliefert (2026.12.10). A4 ist im Code umgesetzt und mit Unit-Tests geprüft. Alles Weitere wartet auf Freigabe
+**Status:** Recherche fertig. A1 ist ausgeliefert (2026.12.9) und in Claude Code gegengeprüft. A2 ist ausgeliefert (2026.12.10). A4 ist ausgeliefert (2026.12.11). A3 ist im Code umgesetzt und mit Unit-Tests geprüft. Alles Weitere wartet auf Freigabe
 **Stand WindowsMCP.NET:** `b0f3f78` (`origin/master`)
 **Stand Opensky:** Tag `v0.9.19`, Commit `5d243b03eb13c60502d82429456b4be5155cf2e1` (<https://github.com/saadkamal/opensky>)
 
@@ -338,7 +338,7 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 **Stufe 2 — Runden sparen**
 - [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. M2 auf dem Testrechner steht aus
 - [x] 5. A4: Stopp bei Fensterwechsel
-- [ ] 6. A3: `look` für `Perform`, danach für die Einzelwerkzeuge
+- [x] 6. A3: `look` für `Perform` und die Einzelwerkzeuge
 - [ ] 7. C2: Anweisungen anpassen, M1 wiederholen
 
 **Stufe 3 — Lokale Zeit senken**
