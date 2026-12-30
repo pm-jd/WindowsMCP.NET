@@ -12,7 +12,9 @@ public static class WaitForTools
 {
     public const double MaxTimeoutSeconds = 300;
 
-    [McpServerTool(Name = "WaitFor", ReadOnly = true, Idempotent = true)]
+    // Not marked read-only although it changes nothing, for the same reason as InputTools.Wait: a client that runs
+    // read-only calls in parallel would not wait before the next look.
+    [McpServerTool(Name = "WaitFor", ReadOnly = false, Destructive = false, Idempotent = true)]
     [Description("Waits until a UI condition holds, checking on the server instead of repeated Screenshot/Observe calls, " +
                  "and returns as soon as it does. Conditions: " +
                  "text_exists / text_gone (text in the observed windows' texts, element names/values or titles; needs 'text'), " +
