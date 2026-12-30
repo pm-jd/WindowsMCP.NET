@@ -55,6 +55,10 @@ internal static partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EnumThreadWindows(uint dwThreadId, EnumWindowsProc lpfn, nint lParam);
+
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int GetWindowTextW(nint hWnd, char[] lpString, int nMaxCount);
 

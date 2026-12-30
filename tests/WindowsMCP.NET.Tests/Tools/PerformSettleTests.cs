@@ -1,0 +1,77 @@
+using System.Drawing;
+using System.Text.Json;
+using ModelContextProtocol.Protocol;
+using WindowsMcpNet.Services;
+using WindowsMcpNet.Tools;
+using Xunit;
+
+namespace WindowsMcpNet.Tests.Tools;
+
+/// <summary>Perform waits for the screen to come to rest before it takes the picture it returns.</summary>
+public class PerformSettleTests
+{
+    private static readonly Rectangle Area = new(0, 0, 60, 50);
+    private int _watched;
+
+    private ScreenCaptureService Screen(bool moving) => new(r =>
+    {
+        var bitmap = new Bitmap(r.Width, r.Height);
+        if (r.Size != Area.Size) return bitmap; // the picture for the caller
+        _watched++;
+        if (moving)
+            using (var g = Graphics.FromImage(bitmap)) g.Clear(Color.FromArgb(_watched, 0, 0));
+        return bitmap;
+    }, _ => throw new InvalidOperationException("must not compose"));
+
+    private async Task<List<ContentBlock>> Shoot(bool moving, int settleMaxMs)
+    {
+        var screen = Screen(moving);
+        List<ContentBlock> content = [new TextContentBlock { Text = "Completed. 1/1 succeeded." }];
+        await PerformTools.AddScreenshot(content, screen, new ScreenSettler(screen, () => Area), () => [], settleMaxMs,
+            TestContext.Current.CancellationToken);
+        return content;
+    }
+
+    private static string Text(IList<ContentBlock> result) =>
+        string.Join("\n", result.OfType<TextContentBlock>().Select(t => t.Text));
+
+    [Fact]
+    public async Task AQuietScreen_GetsAPictureAndNoRemark()
+    {
+        var result = await Shoot(moving: false, settleMaxMs: 1200);
+
+        Assert.IsType<ImageContentBlock>(result[0]);
+        Assert.Equal(2, _watched);
+        Assert.Equal("Completed. 1/1 succeeded.", Text(result));
+    }
+
+    [Fact]
+    public async Task AMovingScreen_GetsAPictureAndSaysSo()
+    {
+        var result = await Shoot(moving: true, settleMaxMs: 200);
+
+        Assert.IsType<ImageContentBlock>(result[0]);
+        Assert.Contains("screen still changing after 200 ms", Text(result));
+    }
+
+    [Fact]
+    public async Task SwitchedOff_GetsAPictureWithoutWatching()
+    {
+        var result = await Shoot(moving: true, settleMaxMs: 0);
+
+        Assert.IsType<ImageContentBlock>(result[0]);
+        Assert.Equal(0, _watched);
+    }
+
+    [Fact]
+    public async Task WithoutAPicture_PerformDoesNotWatch()
+    {
+        var screen = Screen(moving: true);
+
+        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, screen, new ScreenSettler(screen, () => Area),
+            JsonElement.Parse("""[{"action":"wait","duration":0}]"""), snapshot_after: false,
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, _watched);
+    }
+}

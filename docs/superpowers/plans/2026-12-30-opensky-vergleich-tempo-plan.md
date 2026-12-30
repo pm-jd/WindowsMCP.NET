@@ -1,7 +1,7 @@
 # Opensky-Vergleich und Plan für schnellere UI-Steuerung
 
 **Datum:** 2026-12-30
-**Status:** Recherche fertig. A1 ist im Code umgesetzt und mit Unit-Tests geprüft, die Gegenprobe am installierten Server steht aus. Alles Weitere wartet auf Freigabe
+**Status:** Recherche fertig. A1 ist ausgeliefert (2026.12.9) und in Claude Code gegengeprüft. A2 ist im Code umgesetzt und mit Unit-Tests geprüft. Alles Weitere wartet auf Freigabe
 **Stand WindowsMCP.NET:** `b0f3f78` (`origin/master`)
 **Stand Opensky:** Tag `v0.9.19`, Commit `5d243b03eb13c60502d82429456b4be5155cf2e1` (<https://github.com/saadkamal/opensky>)
 
@@ -127,14 +127,14 @@ Bei allen Maßnahmen wird nur die Idee übernommen, kein Code. Zur Lizenz siehe 
 - **Nutzen:** Das mitgelieferte Bild zeigt das Ergebnis ohne geratenes `wait` am Ende der Kette. Zusammen mit B1 gibt es weniger Anlass, das Bild abzuschalten.
 - **Beleg:** Die Pause gilt nur zwischen Schritten (`PerformTools.cs:116-117`), danach folgt sofort die Aufnahme (`PerformTools.cs:56-60`) [G]. 52 von 60 Ketten endeten mit einem `wait`-Schritt [M]. In 41 Aufrufen war das Bild mit `snapshot_after=false` abgeschaltet, in 34 davon folgte ein eigener `Screenshot`. Bei den 19 Aufrufen mit Bild kam nie einer [M]. Warum Claude das Bild abschaltet, ist offen, denkbar sind Größe und fehlender Ausschnitt [V].
 - **Änderung:** Neuer Dienst `ScreenSettler`. Er nimmt das Zielfenster wiederholt auf und ist fertig, wenn zwei Bilder nacheinander gleich sind.
-  - Startwerte: mindestens 100 ms, höchstens 1.200 ms, Abstand 100 ms. Neuer Parameter `settle_max_ms`.
+  - Startwerte: mindestens 400 ms, höchstens 1.200 ms, Abstand 100 ms. Neuer Parameter `settle_max_ms`. (Bei der Umsetzung von 100 auf 400 ms erhöht: Mit 100 ms gilt ein Programm als ruhig, das noch gar nicht reagiert hat, und die Abnahme mit 300 ms wäre nicht erfüllbar.)
   - Kleine Änderungen wie ein blinkender Cursor zählen nicht.
   - Endet das Warten an der Obergrenze, steht im Text `screen still changing`.
   - Die Entscheidung ist reine Logik mit eigenen Tests, die Aufnahme bleibt austauschbar.
   - Das Steuerungs-Overlay wird für die ganze Schleife einmal ausgeblendet. `CaptureSuspension` zählt verschachtelte Aufnahmen schon mit.
 - **Dateien:** neu `Services/ScreenSettler.cs`, dazu `Tools/PerformTools.cs`, `Server/McpServerSetup.cs`, Tests
 - **Kosten:** Eine Aufnahme von 2560 × 1440 dauerte 44 ms, von 1280 × 800 24 ms, der exakte Vergleich zweier Vollbilder 1,4 ms [M].
-- **Aufwand:** mittel. **Risiko:** Videos und Ladeanzeigen erreichen immer die Obergrenze. Ein Programm, das erst nach mehr als 100 ms reagiert, wirkt zu früh ruhig. Dafür bleibt `WaitFor`.
+- **Aufwand:** mittel. **Risiko:** Videos und Ladeanzeigen erreichen immer die Obergrenze. Ein Programm, das erst nach mehr als etwa 400 ms reagiert, wirkt zu früh ruhig. Dafür bleibt `WaitFor`.
 - **Abnahme:** Testfenster mit einer Änderung nach 80, 300 und 800 ms sowie mit Dauerbewegung. Die Grenzen stehen als Tests fest. Der Fall 800 ms wird mit `WaitFor` abgedeckt und so beschrieben.
 
 ### A3 — Aktionen geben auf Wunsch den neuen Zustand zurück
@@ -331,12 +331,12 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 
 **Stufe 1 — Fehler beheben**
 - [x] 1a. A1: Markierung von `Wait` und `WaitFor`, Test
-- [ ] 1b. A1: Gegenprobe in Claude Code nach der Installation
+- [x] 1b. A1: Gegenprobe in Claude Code nach der Installation
 - [ ] 2. B2: kein zweites PNG
 - [ ] 3. M1 und M2 als Ausgangswert auf dem Testrechner
 
 **Stufe 2 — Runden sparen**
-- [ ] 4. A2: `ScreenSettler`, zuerst nur in `Perform`
+- [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. M2 auf dem Testrechner steht aus
 - [ ] 5. A4: Stopp bei Fensterwechsel
 - [ ] 6. A3: `look` für `Perform`, danach für die Einzelwerkzeuge
 - [ ] 7. C2: Anweisungen anpassen, M1 wiederholen
