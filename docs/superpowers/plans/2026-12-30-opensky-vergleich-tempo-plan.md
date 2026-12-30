@@ -1,7 +1,7 @@
 # Opensky-Vergleich und Plan für schnellere UI-Steuerung
 
 **Datum:** 2026-12-30
-**Status:** Recherche fertig. A1 ist ausgeliefert (2026.12.9) und in Claude Code gegengeprüft. A2 ist ausgeliefert (2026.12.10). A4 ist ausgeliefert (2026.12.11). A3 ist im Code umgesetzt und mit Unit-Tests geprüft. Alles Weitere wartet auf Freigabe
+**Status:** Recherche fertig. A1 ist ausgeliefert (2026.12.9) und in Claude Code gegengeprüft. A2 ist ausgeliefert (2026.12.10). A4 ist ausgeliefert (2026.12.11). A3, B2 und C2 sind im Code umgesetzt, B4 ist gemessen und verworfen. A2 bis A4 sind auf einem Testrechner mit echten Klicks geprüft (eigenes Testprogramm und `winver`, 18 von 18 Prüfungen). Alles Weitere wartet auf Freigabe
 **Stand WindowsMCP.NET:** `b0f3f78` (`origin/master`)
 **Stand Opensky:** Tag `v0.9.19`, Commit `5d243b03eb13c60502d82429456b4be5155cf2e1` (<https://github.com/saadkamal/opensky>)
 
