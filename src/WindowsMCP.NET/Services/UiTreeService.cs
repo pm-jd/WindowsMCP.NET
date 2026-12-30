@@ -8,15 +8,19 @@ namespace WindowsMcpNet.Services;
 /// </summary>
 public sealed class UiTreeService
 {
-    private readonly UiAutomationService _uiAutomation;
+    private readonly Func<List<UiElementNode>> _readDesktop;
     private readonly ILogger<UiTreeService> _logger;
 
     private AnnotatedTree? _cache;
     private readonly Lock _lock = new();
 
     public UiTreeService(UiAutomationService uiAutomation, ILogger<UiTreeService> logger)
+        : this(() => uiAutomation.GetDesktopTree(), logger) { }
+
+    /// <summary>Test seam: reading the desktop is the only native dependency.</summary>
+    internal UiTreeService(Func<List<UiElementNode>> readDesktop, ILogger<UiTreeService> logger)
     {
-        _uiAutomation = uiAutomation;
+        _readDesktop = readDesktop;
         _logger = logger;
     }
 
@@ -26,7 +30,7 @@ public sealed class UiTreeService
         lock (_lock)
         {
             _logger.LogDebug("Building fresh UI tree");
-            var roots = _uiAutomation.GetDesktopTree();
+            var roots = _readDesktop();
             var labelMap = new Dictionary<string, UiElementNode>();
             var counter = 1;
 
@@ -63,9 +67,14 @@ public sealed class UiTreeService
         _logger.LogDebug("UI tree cache invalidated");
     }
 
+    /// <summary>The labels handed out by the last Snapshot or Context, for drawing them on a picture. Empty when
+    /// there are none: reading the whole desktop can take a minute and is never done just for a picture.</summary>
     public List<(int X, int Y, string Label)> GetAnnotationPoints()
     {
-        var tree = Current();
+        AnnotatedTree? tree;
+        lock (_lock) tree = _cache;
+        if (tree is null) return [];
+
         return tree.LabelMap
             .Select(kvp => (kvp.Value.X + kvp.Value.Width / 2, kvp.Value.Y, kvp.Key))
             .ToList();
