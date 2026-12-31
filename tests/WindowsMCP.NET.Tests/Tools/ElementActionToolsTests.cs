@@ -617,7 +617,7 @@ public class ElementActionToolsTests(McpToolsFixture fixture)
     [Fact]
     public void Click_Schema_HasElementMethodVerifySettle()
     {
-        var parameters = typeof(InputTools).GetMethod(nameof(InputTools.Click))!.GetParameters()
+        var parameters = typeof(InputTools).GetMethod(nameof(InputTools.ClickTool))!.GetParameters()
             .ToDictionary(p => p.Name!);
 
         Assert.Contains("element", parameters);

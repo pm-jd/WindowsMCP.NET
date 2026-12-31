@@ -23,12 +23,14 @@ public class PerformSettleTests
         return bitmap;
     }, _ => throw new InvalidOperationException("must not compose"));
 
+    private static ActionLook Looker(ScreenCaptureService screen) =>
+        new(screen, new ScreenSettler(screen, () => Area), () => [], _ => "");
+
     private async Task<List<ContentBlock>> Shoot(bool moving, int settleMaxMs)
     {
         var screen = Screen(moving);
         List<ContentBlock> content = [new TextContentBlock { Text = "Completed. 1/1 succeeded." }];
-        await PerformTools.AddScreenshot(content, screen, new ScreenSettler(screen, () => Area), () => [], settleMaxMs,
-            TestContext.Current.CancellationToken);
+        await Looker(screen).AddTo(content, Look.Image, before: null, settleMaxMs, TestContext.Current.CancellationToken);
         return content;
     }
 
@@ -68,7 +70,7 @@ public class PerformSettleTests
     {
         var screen = Screen(moving: true);
 
-        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, screen, new ScreenSettler(screen, () => Area),
+        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, Looker(screen),
             JsonElement.Parse("""[{"action":"wait","duration":0}]"""), snapshot_after: false,
             ct: TestContext.Current.CancellationToken);
 

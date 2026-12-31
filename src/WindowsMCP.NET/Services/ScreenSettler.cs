@@ -101,8 +101,8 @@ public sealed class ScreenSettler
         public void Dispose() => Picture.Dispose();
     }
 
-    /// <summary>Same size and at most <see cref="IgnoredPixels"/> pixels different.</summary>
-    internal static bool SamePicture(Bitmap a, Bitmap b)
+    /// <summary>Same size and at most <paramref name="ignoredPixels"/> pixels different.</summary>
+    internal static bool SamePicture(Bitmap a, Bitmap b, int ignoredPixels = IgnoredPixels)
     {
         if (a.Size != b.Size) return false;
 
@@ -121,7 +121,7 @@ public sealed class ScreenSettler
                     if (rowA.SequenceEqual(rowB)) continue;
 
                     for (var x = 0; x < rowA.Length; x++)
-                        if (rowA[x] != rowB[x] && ++different > IgnoredPixels)
+                        if (rowA[x] != rowB[x] && ++different > ignoredPixels)
                             return false;
                 }
                 return true;

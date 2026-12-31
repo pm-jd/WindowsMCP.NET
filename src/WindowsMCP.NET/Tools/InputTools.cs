@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using WindowsMcpNet.Native;
 using WindowsMcpNet.Services;
@@ -10,6 +11,10 @@ namespace WindowsMcpNet.Tools;
 [McpServerToolType]
 public static class InputTools
 {
+    private const string LookDescription =
+        "What to return besides the text, once the foreground window has stopped changing (0.4 to 1.2 s): none, image (screenshot of the primary display), " +
+        "state (like Observe: elements with ids for the next action), both. Saves a separate Wait, Screenshot or Observe";
+
     private const ushort VK_CONTROL = 0x11;
     private const ushort VK_DELETE = 0x2E;
     private const ushort VK_RETURN = 0x0D;
@@ -49,12 +54,13 @@ public static class InputTools
 
     [McpServerTool(Name = "Click", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Click at coordinates, a labeled UI element, or an element id from Observe.")]
-    public static string Click(
+    public static Task<CallToolResult> ClickTool(
         ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
         ActionExecutor executor,
+        ActionLook looker,
         [Description("Coordinate as [x, y] (ignored when label is given)")] int[]? loc = null,
         [Description("UI element label from last Snapshot (e.g. '3')")] string? label = null,
         [Description("Mouse button")] MouseButton button = MouseButton.Left,
@@ -66,6 +72,25 @@ public static class InputTools
                      "pattern never uses the mouse, mouse always does")] ActionMethod method = ActionMethod.Auto,
         [Description("Element path only: compare the process's UI before and after and report the effect (default true)")] bool? verify = null,
         [Description("Element path only: milliseconds to wait before the verification read (0-2000)")] int settle_ms = 300,
+        [Description(LookDescription)] Look look = Look.None,
+        CancellationToken ct = default) =>
+        looker.Around(look, () => Click(control, uiTreeService, observationService, observationStore, executor, loc, label, button, clicks, element, method, verify, settle_ms, ct), ct);
+
+    /// <summary>The action without a look afterwards; Perform runs its steps through this.</summary>
+    internal static string Click(
+        ControlGuard control,
+        UiTreeService uiTreeService,
+        ObservationService observationService,
+        ObservationStore observationStore,
+        ActionExecutor executor,
+        int[]? loc = null,
+        string? label = null,
+        MouseButton button = MouseButton.Left,
+        int clicks = 1,
+        string? element = null,
+        ActionMethod method = ActionMethod.Auto,
+        bool? verify = null,
+        int settle_ms = 300,
         CancellationToken ct = default)
     {
         try
@@ -193,12 +218,13 @@ public static class InputTools
 
     [McpServerTool(Name = "Type", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Type text, optionally clicking a target element first. Newlines are sent as Enter, tabs as Tab.")]
-    public static string Type(
+    public static Task<CallToolResult> TypeTool(
         ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
         ActionExecutor executor,
+        ActionLook looker,
         [Description("Text to type")] string text,
         [Description("Optional: click this label before typing")] string? label = null,
         [Description("Coordinate to click before typing as [x, y]")] int[]? loc = null,
@@ -210,6 +236,25 @@ public static class InputTools
                      "The text is set via the control's value where possible (then \\n and \\t are not converted to Enter/Tab) and the value is read back")] string? element = null,
         [Description("Element path only: verify the result (value read-back, else UI change) and report the effect (default true)")] bool? verify = null,
         [Description("Element path only: milliseconds to wait before the verification read (0-2000)")] int settle_ms = 300,
+        [Description(LookDescription)] Look look = Look.None,
+        CancellationToken ct = default) =>
+        looker.Around(look, () => Type(control, uiTreeService, observationService, observationStore, executor, text, label, loc, clear, press_enter, element, verify, settle_ms, ct), ct);
+
+    /// <summary>The action without a look afterwards; Perform runs its steps through this.</summary>
+    internal static string Type(
+        ControlGuard control,
+        UiTreeService uiTreeService,
+        ObservationService observationService,
+        ObservationStore observationStore,
+        ActionExecutor executor,
+        string text,
+        string? label = null,
+        int[]? loc = null,
+        bool clear = false,
+        bool press_enter = false,
+        string? element = null,
+        bool? verify = null,
+        int settle_ms = 300,
         CancellationToken ct = default)
     {
         try
@@ -245,14 +290,28 @@ public static class InputTools
 
     [McpServerTool(Name = "Scroll", Destructive = false, OpenWorld = false, ReadOnly = false)]
     [Description("Scroll mouse wheel at coordinates or labeled element.")]
-    public static string Scroll(
+    public static Task<CallToolResult> ScrollTool(
         ControlGuard control,
         UiTreeService uiTreeService,
+        ActionLook looker,
         [Description("Scroll direction; left/right imply horizontal scrolling")] ScrollDirection direction = ScrollDirection.Down,
         [Description("Number of scroll notches")] int wheel_times = 3,
         [Description("Coordinate as [x, y]")] int[]? loc = null,
         [Description("UI element label")] string? label = null,
-        [Description("Scroll axis")] ScrollAxis type = ScrollAxis.Vertical)
+        [Description("Scroll axis")] ScrollAxis type = ScrollAxis.Vertical,
+        [Description(LookDescription)] Look look = Look.None,
+        CancellationToken ct = default) =>
+        looker.Around(look, () => Scroll(control, uiTreeService, direction, wheel_times, loc, label, type), ct);
+
+    /// <summary>The action without a look afterwards; Perform runs its steps through this.</summary>
+    internal static string Scroll(
+        ControlGuard control,
+        UiTreeService uiTreeService,
+        ScrollDirection direction = ScrollDirection.Down,
+        int wheel_times = 3,
+        int[]? loc = null,
+        string? label = null,
+        ScrollAxis type = ScrollAxis.Vertical)
     {
         try
         {
@@ -314,9 +373,18 @@ public static class InputTools
 
     [McpServerTool(Name = "Shortcut", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Send a keyboard shortcut, e.g. 'ctrl+c', 'alt+f4', 'win+printscreen', 'ctrl++' (Ctrl and the plus key).")]
-    public static string Shortcut(
+    public static Task<CallToolResult> ShortcutTool(
         ControlGuard control,
-        [Description("Key combination joined with '+', e.g. 'ctrl+c', 'alt+tab', 'win+d'")] string shortcut)
+        ActionLook looker,
+        [Description("Key combination joined with '+', e.g. 'ctrl+c', 'alt+tab', 'win+d'")] string shortcut,
+        [Description(LookDescription)] Look look = Look.None,
+        CancellationToken ct = default) =>
+        looker.Around(look, () => Shortcut(control, shortcut), ct);
+
+    /// <summary>The action without a look afterwards; Perform runs its steps through this.</summary>
+    internal static string Shortcut(
+        ControlGuard control,
+        string shortcut)
     {
         try
         {

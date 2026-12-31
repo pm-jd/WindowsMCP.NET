@@ -16,6 +16,15 @@ public class ScreenCaptureFallbackTests
     private const int ErrorAccessDenied = 5;
 
     [Fact]
+    public void AnnotateScreenshot_WithoutLabels_ReturnsThePictureUntouched()
+    {
+        // Decoding and encoding it again cost about 70 ms per picture; these bytes are not even a PNG.
+        byte[] png = [1, 2, 3];
+
+        Assert.Same(png, new ScreenCaptureService().AnnotateScreenshot(png, []));
+    }
+
+    [Fact]
     public void CaptureBitmap_UsesTheScreenWhenTheSessionHasADisplay()
     {
         var composed = false;

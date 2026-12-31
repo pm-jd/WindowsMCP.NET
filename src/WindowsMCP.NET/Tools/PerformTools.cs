@@ -27,30 +27,34 @@ public static class PerformTools
                  "if_exists skips a step whose element id or label is not found. " +
                  "The screenshot is taken once the foreground window has stopped changing (at least 0.4 s, at most settle_max_ms), so no trailing wait step is needed; " +
                  "for a reaction that starts later use WaitFor. " +
-                 "Returns step-by-step results with optional screenshot.")]
+                 "Returns step-by-step results with a screenshot, or what 'look' asks for: state gives the elements with ids for the next action.")]
     public static async Task<IList<ContentBlock>> Perform(
         ControlGuard control,
         UiTreeService uiTreeService,
         ObservationService observationService,
         ObservationStore observationStore,
         ActionExecutor executor,
-        ScreenCaptureService captureService,
-        ScreenSettler settler,
+        ActionLook looker,
         [Description("Array of action steps: [{action, ...params}]")] JsonElement steps,
         [Description("Stop executing on first error")] bool stop_on_error = true,
         [Description("Capture screenshot after execution")] bool snapshot_after = true,
+        [Description("What to return besides the step results, replaces snapshot_after when given: none, image (screenshot), state (like Observe: elements with ids for the next action), both")] Look? look = null,
         [Description("Milliseconds to wait between steps")] int delay_between_ms = 100,
         [Description("Verify element steps (effect changed/unchanged)")] bool verify = true,
         [Description("Stop after 3 consecutive element steps without visible change")] bool stop_on_stall = true,
         [Description("Before each further click at coordinates or a label: stop when another window has come to the front since the previous one (e.g. a dialog opened)")] bool stop_on_window_change = true,
         [Description("Milliseconds to wait before verifying an element step (0–2000)")] int settle_ms = 300,
-        [Description("With snapshot_after: longest wait in milliseconds for the screen to come to rest before the picture is taken (0–5000, 0 = no wait)")] int settle_max_ms = ScreenSettler.DefaultMaxMs,
+        [Description("With a screenshot or state: longest wait in milliseconds for the screen to come to rest before the picture is taken (0–5000, 0 = no wait)")] int settle_max_ms = ScreenSettler.DefaultMaxMs,
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken ct = default)
     {
         var parsed = ParseSteps(steps);
         if (parsed.Count == 0)
             return [new TextContentBlock { Text = "[ERROR] No steps provided." }];
+
+        // Only a caller that asked with 'look' gets "screen unchanged" instead of a picture, and only when something was done.
+        var wanted = look ?? (snapshot_after ? Look.Image : Look.None);
+        using var before = look is not null && parsed.Any(s => s.Action != "wait") ? looker.Before(wanted) : null;
 
         var clickWindows = stop_on_window_change ? new ClickWindowGuard(new ClickWindows()) : null;
         var chain = await RunChain(parsed,
@@ -62,39 +66,10 @@ public static class PerformTools
         var content = new List<ContentBlock> { new TextContentBlock { Text = text } };
 
         // After a refusal the person is using the desktop: it would not come to rest, and nothing was done.
-        if (snapshot_after)
-            await AddScreenshot(content, captureService, settler, uiTreeService.GetAnnotationPoints,
-                chain.Refused ? 0 : settle_max_ms, ct);
+        await looker.AddTo(content, wanted, before, chain.Refused ? 0 : settle_max_ms, ct);
 
         return content;
     }
-
-    /// <summary>Waits until the screen is quiet and puts the picture in front of <paramref name="content"/>. A failed
-    /// capture leaves the step results as they are.</summary>
-    internal static async Task AddScreenshot(List<ContentBlock> content, ScreenCaptureService captureService,
-        ScreenSettler settler, Func<List<(int X, int Y, string Label)>> labels, int settleMaxMs, CancellationToken ct)
-    {
-        try
-        {
-            ScreenCapture capture;
-            using (captureService.HideOverlay()) // once for all copies; back before the labels are read
-            {
-                if (await settler.WaitUntilQuiet(settleMaxMs, ct) == SettleOutcome.StillChanging)
-                    content.Add(new TextContentBlock { Text = StillChangingNote(settleMaxMs) });
-                capture = captureService.CaptureScreenWithNote(null);
-            }
-
-            var pngBytes = captureService.AnnotateScreenshot(capture.Png, labels());
-            content.Insert(0, ImageContentBlock.FromBytes(pngBytes, "image/png"));
-            if (capture.Note is not null)
-                content.Add(new TextContentBlock { Text = capture.Note });
-        }
-        catch (Exception) when (!ct.IsCancellationRequested) { /* screenshot is best-effort */ }
-    }
-
-    private static string StillChangingNote(int maxMs) =>
-        $"screen still changing after {Math.Min(maxMs, ScreenSettler.LongestMaxMs)} ms (animation, video or loading) — " +
-        "the screenshot may show an intermediate state; use WaitFor to wait for the expected result.";
 
     internal sealed record ChainResult(List<StepResult> Results, bool Errored, bool Stalled, bool Refused = false, bool WindowChanged = false);
 

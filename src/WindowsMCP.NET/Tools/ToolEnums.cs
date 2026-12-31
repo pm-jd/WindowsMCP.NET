@@ -68,6 +68,10 @@ public enum ObserveScope { Foreground, Process, Desktop }
 [JsonConverter(typeof(SnakeCaseEnumConverter<ActionMethod>))]
 public enum ActionMethod { Auto, Pattern, Mouse }
 
+/// <summary>What an acting tool returns besides its result text.</summary>
+[JsonConverter(typeof(SnakeCaseEnumConverter<Look>))]
+public enum Look { None, Image, State, Both }
+
 [JsonConverter(typeof(SnakeCaseEnumConverter<WaitCondition>))]
 public enum WaitCondition
 {
