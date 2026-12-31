@@ -269,20 +269,20 @@ public static class ObservationBuilder
         {
             result = true;
         }
-        else if (node.HitVisible == false)
-        {
-            var parent = byIndex[parentIndex];
-            var exemptTabItem = node.ControlType == "TabItem" && parent.ControlType == "Tab" && !node.InOtherWindow;
-            result = !exemptTabItem;
-        }
         else
         {
-            result = false;
+            result = IsDroppedByHitTest(node, byIndex[parentIndex]);
         }
 
         memo[index] = result;
         return result;
     }
+
+    /// <summary>The node's own part of <see cref="IsDropped"/> (its parent is kept). Shared with
+    /// <see cref="VisibilityPass"/>, which asks nothing about the children of a dropped node.</summary>
+    internal static bool IsDroppedByHitTest(ObservedNode node, ObservedNode? parent) =>
+        node.HitVisible == false
+        && !(node.ControlType == "TabItem" && parent?.ControlType == "Tab" && !node.InOtherWindow);
 
     /// <summary>
     /// Per-node count of earlier siblings (same Parent, lower Index) sharing the same

@@ -344,7 +344,11 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 - [ ] 7b. M1 wiederholen
 
 **Stufe 3 — Lokale Zeit senken**
-- [ ] 8a. Neu: Sichtbarkeitsprüfung in `Observe` beschleunigen (Electron-App B: 4,7 von 5,1 s), sie bremst auch `look=state`
+- [x] 8a. Neu: Sichtbarkeitsprüfung in `Observe` beschleunigen (Electron-App B: 4,7 von 5,1 s), sie bremst auch `look=state`
+  - Umgesetzt mit `VisibilityPass` und `LayerOrder`: UI Automation wird nur noch gefragt, wo frühere Antworten nichts zeigen. Gemessen alt gegen neu (Median aus 6 Läufen, nur die Prüfung): Mailprogramm mit 500 Elementen 2.452 → 163 ms, WinForms-Testfenster mit verdeckten Panes 718 → 329 ms.
+  - Gleiche Elemente im WinForms-Fenster. Im Mailprogramm eine Abweichung, dort war die alte Antwort falsch: ein sichtbarer Button fehlte, weil sein Bild als „offscreen“ gemeldet wird.
+  - Nebenbefund: Chromium antwortet auf die erste Abfrage an einem Punkt teils anders als auf die folgenden (14 von 142 Elementen). Nicht behoben.
+  - Offen: Vergleich an MCS.
 - [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
