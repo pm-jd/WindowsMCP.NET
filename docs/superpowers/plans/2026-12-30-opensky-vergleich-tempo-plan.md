@@ -348,7 +348,11 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
   - Umgesetzt mit `VisibilityPass` und `LayerOrder`: UI Automation wird nur noch gefragt, wo frühere Antworten nichts zeigen. Gemessen alt gegen neu (Median aus 6 Läufen, nur die Prüfung): Mailprogramm mit 500 Elementen 2.452 → 163 ms, WinForms-Testfenster mit verdeckten Panes 718 → 329 ms.
   - Gleiche Elemente im WinForms-Fenster. Im Mailprogramm eine Abweichung, dort war die alte Antwort falsch: ein sichtbarer Button fehlte, weil sein Bild als „offscreen“ gemeldet wird.
   - Nebenbefund: Chromium antwortet auf die erste Abfrage an einem Punkt teils anders als auf die folgenden (14 von 142 Elementen). Nicht behoben.
-  - Offen: Vergleich an MCS.
+  - Vergleich an MCS (31.12.2026): alt und neu liefern dieselben Elemente, aber kein Zeitgewinn: Das Hauptfenster
+    wird in beiden Versionen nicht geprüft. Als Hauptfenster gilt das unterste Fenster des Prozesses, und das ist
+    dort ein minimiertes Nebenfenster. Mit einer Messvariante, die das größte Fenster prüft: wieder dieselben
+    Elemente, 25 statt 32 Abfragen, Prüfung 702 → 439 ms (Median aus je 4 Läufen).
+  - Offen: Hauptfenster richtig bestimmen (minimierte und verdeckte Fenster desselben Prozesses).
 - [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
