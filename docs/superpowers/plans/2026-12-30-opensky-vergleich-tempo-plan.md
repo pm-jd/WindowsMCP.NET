@@ -346,12 +346,17 @@ Formular 32 → 37 s.
 - **`look` spart Aufrufe, keine Runden:** Die alte Version bekam in 106 von 219 Runden mehrere Aufrufe auf einmal, meist Aktion und `Observe`.
   Die neue in 39 von 241. Die Annahme aus A3, jeder Aufruf koste eine Runde, stimmt für dieses Modell nicht.
 - **Mehr Token:** `look=both` wurde in 66 von 129 Fällen gewählt und liefert Bild und Liste. Die Werkzeugbeschreibungen sind rund 1.160 Token länger.
-- **Fehler, beide Versionen: Tippen ohne Element-Id kommt im Windows-11-Editor falsch an.** In 10 von 10 Läufen, in den gemeldeten
-  Inhalten stand „Messung / 22222222222“ statt „Messung eins / Wert 42“. Claude bemerkte es jedes Mal und tippte neu. Ursache nicht untersucht.
+- **Fehler, beide Versionen: Tippen ohne Element-Id kam im Windows-11-Editor falsch an.** In 10 von 10 Läufen, in den gemeldeten
+  Inhalten stand „Messung / 22222222222“ statt „Messung eins / Wert 42“. Claude bemerkte es jedes Mal und tippte neu.
+  **Behoben (`TextTyper`):** Der Editor hängt nach einem Leerzeichen kurz nach, wartende Unicode-Tasten werden dann alle zum zuletzt
+  gesendeten Zeichen. Pausen zwischen Wörtern oder Zeichen (1 bis 40 ms) halfen nicht, der Text geht dort jetzt in einer Nachricht hinein.
 - **Fehler, beide Versionen: falsche Meldung „the user took over the desktop“.** Nach jeder Auswahl einer Registerkarte im Win32-Dialog
-  über SelectionItem (in 7 von 7 Läufen) wurde danach eine Aktion abgelehnt, in den 3 Läufen ohne diese Auswahl nie. Der Rechner war
-  vorher fast zwei Tage ohne Eingabe. Vermutung: Windows führt die Auswahl selbst als Mausklick aus, ohne unsere Markierung. Traf 5 von 5
+  über SelectionItem (in 7 von 7 Läufen) wurde danach eine Aktion abgelehnt, in den 3 Läufen ohne diese Auswahl nie. Traf 5 von 5
   neuen und 2 von 5 alten Läufen und verzerrt den Vergleich bei den Ordneroptionen.
+  **Behoben (`HookClassifier.IsAccessibilityKey`):** Windows drückt bei solchen Aufrufen selbst die reservierte Taste 0xB9, unser
+  Schutz hielt das für den Menschen.
+- Beide Korrekturen sind auf dem Testrechner gegengeprüft: alte Version in allen Fällen falsch, neue in allen richtig. M1 ist damit
+  nicht wiederholt.
 - **Kleinigkeit:** `wait` in `Perform` lehnt Kommazahlen wie `1.5` mit `FormatException` ab.
 
 Grenzen: ein Modell, kurze Aufgaben, kein MCS. Der Stand vor den Umbauten ist nachträglich mit der alten Version gemessen.

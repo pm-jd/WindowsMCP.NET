@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 using ModelContextProtocol.Protocol;
@@ -268,19 +269,15 @@ public static class InputTools
                     verify ?? true, settle_ms, ct).Text;
             }
 
+            Point? clicked = null;
             if (ResolveTarget(uiTreeService, label, loc) is { } target)
             {
                 InputFactory.MoveCursor(target.X, target.Y);
                 InputFactory.Click(User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP);
+                clicked = new Point(target.X, target.Y);
             }
 
-            if (clear)
-                InputFactory.ClearLine();
-
-            InputFactory.Send(InputFactory.BuildTextInputs(text));
-
-            if (press_enter)
-                InputFactory.PressEnter();
+            TextTyper.Type(TextKeyboard.Instance, text, clear, press_enter, clicked);
 
             return $"Typed {text.Length} character(s){(press_enter ? " + Enter" : "")}";
         }
