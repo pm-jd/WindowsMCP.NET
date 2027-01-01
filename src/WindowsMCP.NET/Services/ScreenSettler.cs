@@ -46,6 +46,9 @@ public sealed class ScreenSettler
         _watchArea = watchArea;
     }
 
+    /// <summary>The foreground windows now, clipped to the primary display; the whole display without one there.</summary>
+    internal Rectangle Area => _watchArea();
+
     /// <summary>Returns when the screen is quiet, at the latest after about <paramref name="maxMs"/>
     /// (0–<see cref="LongestMaxMs"/>, 0 = do not wait).</summary>
     public Task<SettleOutcome> WaitUntilQuiet(int maxMs, CancellationToken ct)

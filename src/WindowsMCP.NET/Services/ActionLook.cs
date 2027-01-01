@@ -78,8 +78,11 @@ public sealed class ActionLook
     {
         try
         {
-            ScreenCapture picture;
-            using (_capture.HideOverlay()) // once for all copies; back before the labels are read
+            var primary = Primary();
+            Rectangle area;
+            byte[] jpeg;
+            string? composedNote;
+            using (_capture.HideOverlay()) // once for all copies
             {
                 await Settle(content, settleMaxMs, ct);
                 if (before is not null)
@@ -92,13 +95,15 @@ public sealed class ActionLook
                         return;
                     }
                 }
-                picture = _capture.CaptureScreenWithNote(null);
+                area = DisplayLayout.PictureArea(_settler.Area, primary);
+                jpeg = _capture.CaptureJpeg(area, out composedNote, _labels);
             }
 
-            var pngBytes = _capture.AnnotateScreenshot(picture.Png, _labels());
-            content.Insert(0, ImageContentBlock.FromBytes(pngBytes, "image/png"));
-            if (picture.Note is not null)
-                content.Add(Text(picture.Note));
+            content.Insert(0, ImageContentBlock.FromBytes(jpeg, "image/jpeg"));
+            if (DisplayLayout.PictureNote(area, primary) is { } note)
+                content.Add(Text(note));
+            if (composedNote is not null)
+                content.Add(Text(composedNote));
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -128,8 +133,10 @@ public sealed class ActionLook
     /// <summary>For one chain of element steps, on the same screen this looks at.</summary>
     internal SignatureReuse ReuseSignatures() => new(_capture);
 
-    private Bitmap? CopyPrimary() => _capture.TryCopyScreen(
-        DisplayLayout.ResolveCaptureArea(Monitors.Enumerate(), Monitors.VirtualScreen(), null, null));
+    private Bitmap? CopyPrimary() => _capture.TryCopyScreen(Primary());
+
+    private static Rectangle Primary() =>
+        DisplayLayout.ResolveCaptureArea(Monitors.Enumerate(), Monitors.VirtualScreen(), null, null);
 
     private static TextContentBlock Text(string text) => new() { Text = text };
 }

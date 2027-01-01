@@ -65,6 +65,20 @@ public class ActionLookTests
         Assert.DoesNotContain("e1", Text(result));
     }
 
+    /// <summary>The screen up to the right and lower edge of the foreground windows: half the tokens of a full
+    /// screen, and a coordinate read off the picture is still the screen coordinate.</summary>
+    [Fact]
+    public async Task Image_EndsWithTheForegroundWindows_AndSaysSo()
+    {
+        var result = await Looker().Around(Look.Image, Click, Ct);
+
+        var image = Assert.Single(result.Content.OfType<ImageContentBlock>());
+        Assert.Equal("image/jpeg", image.MimeType);
+        using var picture = new Bitmap(new MemoryStream(image.DecodedData.ToArray()));
+        Assert.Equal(new Size(40, 30), picture.Size);
+        Assert.Contains("top left part of the screen, 40x30 of", Text(result));
+    }
+
     [Fact]
     public async Task State_IsReadAfterTheScreenCameToRest_WithoutAPicture()
     {

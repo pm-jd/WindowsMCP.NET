@@ -13,7 +13,7 @@ namespace WindowsMcpNet.Tools;
 public static class InputTools
 {
     private const string LookDescription =
-        "What to return besides the text, once the foreground window has stopped changing (0.4 to 1.2 s): none, image (screenshot of the primary display), " +
+        "What to return besides the text, once the foreground window has stopped changing (0.4 to 1.2 s): none, image (the primary display up to the right and lower edge of the foreground windows; Screenshot shows all of it), " +
         "state (like Observe: elements with ids for the next action), both. Saves a separate Wait, Screenshot or Observe";
 
     private const ushort VK_CONTROL = 0x11;

@@ -161,6 +161,10 @@ Bei allen Maßnahmen wird nur die Idee übernommen, kein Code. Zur Lizenz siehe 
 
 ### B1 — Kleinere Bilder ohne falsche Koordinaten
 
+- **Ergebnis (2027-01-01): anders umgesetzt als geplant.** Ein ausgeschnittenes Fenster senkt die Trefferquote, siehe 5.4. Das Bild
+  beginnt deshalb immer bei (0, 0) und endet am rechten und unteren Rand der Fenster im Vordergrund. Es gilt für `look`, `Perform` und
+  `Observe` (dort vorher ausgeschnitten, verkleinert und ohne Hinweis). `image_format` für `Screenshot` entfällt: JPEG spart keine Token
+  und machte die Antwort nicht messbar schneller.
 - **Nutzen:** Das Bild nach einer Aktion kostet weniger Token. Ein Fenster mit 1280 × 800 braucht rund 1.330 statt 4.784. Ob Claude dadurch schneller antwortet, ist offen [V] und wird gemessen.
 - **Beleg:** `Perform`, `Screenshot` und `Context` senden PNG in voller Auflösung (`ScreenCaptureService.cs:98-105`) [G]. Auf dem Messrechner waren das 370 KB, als JPEG mit 1568 px 137 KB [M].
 - **Änderung:** Für `look=image` nur das Vordergrundfenster aufnehmen, unverkleinert und als JPEG. Die Lage steht wie bei `region` im Text (`DisplayLayout.OriginNote`). Nicht verkleinern, solange das Modell in Pixeln klickt. Für `Screenshot` ein Parameter `image_format`, Vorgabe bleibt PNG.
@@ -361,7 +365,34 @@ Formular 32 → 37 s.
 
 Grenzen: ein Modell, kurze Aufgaben, kein MCS. Der Stand vor den Umbauten ist nachträglich mit der alten Version gemessen.
 
----
+### 5.4 Ergebnis von M3 und neue Nutzenmessung (2027-01-01)
+
+M3: 24 Ziele in vier Fenstern (Formular, Rechner, Explorer, Ordneroptionen) auf 1920 × 1080, Claude Sonnet 5.6 nennt die Klickstelle.
+
+| Was das Modell sieht | Treffer | Eingabe-Token je Frage | Antwortzeit | Größe |
+|---|---:|---:|---:|---:|
+| Ganzer Bildschirm, PNG | 48 / 48 | 3.445 | 0,95 s | 1.472 KB |
+| Ganzer Bildschirm, JPEG | 48 / 48 | 3.445 | 0,88 s | 182 KB |
+| Fenster ausgeschnitten, Lage im Text | 123 / 144 | 1.660 | 0,84 bis 1,13 s | 54 bis 61 KB |
+| Ab (0, 0) bis Fensterrand, mit Hinweis, JPEG | 96 / 96 | 2.140 | 0,79 bis 0,83 s | 91 KB |
+| Ab (0, 0) bis Fensterrand, mit Hinweis, PNG | 48 / 48 | 2.144 | 0,87 bis 0,93 s | 529 KB |
+| Nur Elementliste | 48 / 48 | 1.864 | 0,71 s | – |
+
+- Kleinere Bilder sparen Token, aber kaum Antwortzeit. Die Fehler beim Ausschnitt entstanden fast alle, weil die Lage nicht addiert wurde.
+- Ohne den Hinweis trafen nur 26 von 96: Das Modell kannte die Bildschirmgröße und hielt das Bild für verkleinert.
+
+Nutzen wie in 5.3, neuer Stand mit B1 und den beiden Korrekturen, je drei Läufe, später am selben Tag und nicht abwechselnd:
+
+| Summe der Mittel über fünf Aufgaben | 2026.12.8 | 2027.01.3 | neuer Stand | gegen 2026.12.8 (95-%-Bereich) |
+|---|---:|---:|---:|---:|
+| Erfolg | 25 / 25 | 25 / 25 | 15 / 15 | – |
+| Runden | 43,8 | 48,2 | 41,0 | −6 % (−12 bis 0) |
+| Werkzeugaufrufe | 69,6 | 57,2 | 46,7 | −33 % (−39 bis −26) |
+| Gesamtzeit | 228 s | 211 s | 161 s | −29 % (−34 bis −24) |
+| Eingabe-Token | 1,08 Mio. | 1,30 Mio. | 1,02 Mio. | −5 % (−14 bis +4) |
+
+Die Zielmarke von 30 % weniger Runden ist weiter verfehlt, die Zeit sinkt aber deutlich. Welcher Anteil auf B1 und welcher auf die
+Korrekturen entfällt, ist nicht getrennt gemessen.
 
 ## 6. Reihenfolge
 
@@ -412,7 +443,7 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
   - Falle: Die Abfrage braucht `TreeFilter` wie bei `Observe`. Ohne ihn lieferte UI Automation in der Taskleiste und in
     Chromium nur eines von drei Kindern, obwohl die Suche dieselbe Bedingung hat.
   - Nicht an MCS geprüft.
-- [ ] 9. M3, danach B1
+- [x] 9. M3, danach B1: siehe 5.4
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
 
 Nach Stufe 2 entscheiden die Messwerte, ob und in welcher Reihenfolge Stufe 3 nötig ist.

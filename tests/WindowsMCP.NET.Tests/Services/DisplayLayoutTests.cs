@@ -70,6 +70,30 @@ public class DisplayLayoutTests
         Assert.Throws<InvalidOperationException>(() => DisplayLayout.ResolveCaptureArea([], Rectangle.Empty, null, null));
     }
 
+    /// <summary>Coordinates read off a picture that starts elsewhere are clicked in the wrong place, also with a note
+    /// about the offset (measured: 21 of 144 clicks missed, none of 144 when the picture starts at screen (0, 0)).</summary>
+    [Theory]
+    [InlineData(300, 150, 1200, 750, 0, 0, 1200, 750)]       // a window: cut off right of and below it
+    [InlineData(0, 0, 2560, 1440, 0, 0, 2560, 1440)]         // full screen
+    [InlineData(-11, -11, 2571, 1399, 0, 0, 2560, 1399)]     // maximized: the invisible borders lie outside
+    [InlineData(-1900, 100, -900, 800, -1900, 100, -900, 800)] // on the display to the left: only the window
+    [InlineData(-100, 50, 400, 300, -100, 50, 400, 300)]     // across two displays
+    public void PictureArea_StartsAtScreenZero_WhenTheWindowsAreOnThePrimaryDisplay(
+        int l, int t, int r, int b, int el, int et, int er, int eb) =>
+        Assert.Equal(Rectangle.FromLTRB(el, et, er, eb),
+            DisplayLayout.PictureArea(Rectangle.FromLTRB(l, t, r, b), new Rectangle(0, 0, 2560, 1440)));
+
+    [Fact]
+    public void PictureNote_SaysThatTheRestIsCutOff_AndThatNothingIsScaled()
+    {
+        var primary = new Rectangle(0, 0, 2560, 1440);
+        Assert.Null(DisplayLayout.PictureNote(primary, primary));
+        Assert.Equal("Image shows only the top left part of the screen, 1200x750 of 2560x1440, not scaled: image pixel (x, y) is screen (x, y).",
+            DisplayLayout.PictureNote(new Rectangle(0, 0, 1200, 750), primary));
+        Assert.Equal(DisplayLayout.OriginNote(new Rectangle(-1900, 100, 1000, 700)),
+            DisplayLayout.PictureNote(new Rectangle(-1900, 100, 1000, 700), primary));
+    }
+
     [Fact]
     public void OriginNote_OnlyWhenTheImageDoesNotStartAtScreenZero()
     {

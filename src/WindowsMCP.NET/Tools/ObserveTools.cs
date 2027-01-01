@@ -22,8 +22,8 @@ public static class ObserveTools
                  "focus:string|null, elements:[{id,type,name,label?,panel?,window?,value?,toggle?,selected?," +
                  "expanded?,enabled?,rect:[x,y,w,h]}], texts:[string], signature:string, truncated:bool, " +
                  "omitted:int (elements found but not listed because of max_elements), " +
-                 "timings:{walk_ms,hit_ms,total_ms}}. Set screenshot=true to also attach a downscaled JPEG " +
-                 "of the observed windows.")]
+                 "timings:{walk_ms,hit_ms,total_ms}}. Set screenshot=true to also attach a JPEG of the screen up to the " +
+                 "right and lower edge of the observed windows (not scaled: image pixels are screen coordinates).")]
     public static CallToolResult Observe(
         ObservationService observation,
         ObservationStore store,
@@ -31,7 +31,7 @@ public static class ObserveTools
         [Description("Which windows to observe")] ObserveScope scope = ObserveScope.Foreground,
         [Description("Process name, required when scope=process (e.g. 'notepad')")] string? process = null,
         [Description("Output format")] OutputFormat format = OutputFormat.Markdown,
-        [Description("Also attach a downscaled JPEG screenshot of the observed windows")] bool screenshot = false,
+        [Description("Also attach a JPEG screenshot of the observed windows")] bool screenshot = false,
         [Description("Maximum elements to return (clamped 10-500)")] int max_elements = 300,
         CancellationToken ct = default)
     {
@@ -49,7 +49,13 @@ public static class ObserveTools
             {
                 var region = ScreenshotRegion(result.Windows);
                 if (!region.IsEmpty)
-                    AppendScreenshot(toolResult, () => (capture.CaptureRegionJpeg(region, out var note), note));
+                    AppendScreenshot(toolResult, () =>
+                    {
+                        var primary = DisplayLayout.ResolveCaptureArea(Monitors.Enumerate(), Monitors.VirtualScreen(), null, null);
+                        var area = DisplayLayout.PictureArea(region, primary);
+                        var jpeg = capture.CaptureJpeg(area, out var composed);
+                        return (jpeg, string.Join("\n", new[] { DisplayLayout.PictureNote(area, primary), composed }.OfType<string>()));
+                    });
             }
 
             return toolResult;
@@ -70,7 +76,7 @@ public static class ObserveTools
         {
             var (jpeg, note) = captureJpeg();
             toolResult.Content.Add(ImageContentBlock.FromBytes(jpeg, "image/jpeg"));
-            if (note is not null)
+            if (!string.IsNullOrEmpty(note))
                 toolResult.Content.Add(new TextContentBlock { Text = note });
         }
         catch (Exception ex)

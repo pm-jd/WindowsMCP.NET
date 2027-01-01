@@ -67,6 +67,27 @@ public static class DisplayLayout
             : $"Image shows the screen area [{area.Left}, {area.Top}, {area.Right}, {area.Bottom}] ({area.Width}x{area.Height}); " +
               $"image pixel (x, y) is screen ({area.Left} + x, {area.Top} + y).";
 
+    /// <summary>The borders of a maximized window reach this far outside its display (11 px at 150 %).</summary>
+    private const int MaximizedBorder = 24;
+
+    /// <summary>What a picture of some windows covers. On the primary display it starts at screen (0, 0) and ends at
+    /// their right and lower edge: a coordinate read off it is the screen coordinate. Cut out on all sides it would be
+    /// smaller still, but then the offset has to be added, and a model forgets that now and then (21 of 144 clicks
+    /// missed in spite of <see cref="OriginNote"/>, none of 144 this way). Windows elsewhere are cut out.</summary>
+    public static Rectangle PictureArea(Rectangle windows, Rectangle primary) =>
+        Rectangle.Inflate(primary, MaximizedBorder, MaximizedBorder).Contains(windows)
+            ? Rectangle.FromLTRB(primary.Left, primary.Top, Math.Min(windows.Right, primary.Right), Math.Min(windows.Bottom, primary.Bottom))
+            : windows;
+
+    /// <summary>Text for a picture of <see cref="PictureArea"/>; null for the whole primary display. A picture that is
+    /// only cut off says so too: a model that knows the screen size takes it for a scaled-down screen otherwise and
+    /// multiplies every coordinate.</summary>
+    public static string? PictureNote(Rectangle area, Rectangle primary) =>
+        area == primary ? null
+        : area.Location != primary.Location ? OriginNote(area)
+        : $"Image shows only the top left part of the screen, {area.Width}x{area.Height} of {primary.Width}x{primary.Height}, " +
+          "not scaled: image pixel (x, y) is screen (x, y).";
+
     /// <summary>Annotation points (screen coordinates) moved into image coordinates of <paramref name="area"/>;
     /// points outside it are dropped.</summary>
     public static List<(int X, int Y, string Label)> ToImage(IEnumerable<(int X, int Y, string Label)> points, Rectangle area) =>

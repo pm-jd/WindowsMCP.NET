@@ -27,7 +27,7 @@ public static class PerformTools
                  "if_exists skips a step whose element id or label is not found. " +
                  "The screenshot is taken once the foreground window has stopped changing (at least 0.4 s, at most settle_max_ms), so no trailing wait step is needed; " +
                  "for a reaction that starts later use WaitFor. " +
-                 "Returns step-by-step results with a screenshot, or what 'look' asks for: state gives the elements with ids for the next action.")]
+                 "Returns step-by-step results with a screenshot (primary display up to the right and lower edge of the foreground windows), or what 'look' asks for: state gives the elements with ids for the next action.")]
     public static async Task<IList<ContentBlock>> Perform(
         ControlGuard control,
         UiTreeService uiTreeService,
