@@ -300,7 +300,7 @@ public sealed class ObservationService : IDisposable
         return found;
     }
 
-    private static List<nint> EnumerateVisibleTopLevelWindows(uint? pid)
+    internal static List<nint> EnumerateVisibleTopLevelWindows(uint? pid)
     {
         var handles = new List<nint>();
         User32.EnumWindows((hWnd, _) =>

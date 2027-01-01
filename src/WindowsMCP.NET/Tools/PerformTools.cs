@@ -57,9 +57,10 @@ public static class PerformTools
         using var before = look is not null && parsed.Any(s => s.Action != "wait") ? looker.Before(wanted) : null;
 
         var clickWindows = stop_on_window_change ? new ClickWindowGuard(new ClickWindows()) : null;
+        using var reuse = looker.ReuseSignatures();
         var chain = await RunChain(parsed,
             (step, stepNum) => RunStep(control, step, stepNum, uiTreeService, observationService, observationStore, executor,
-                clickWindows, verify, settle_ms, ct),
+                clickWindows, verify, settle_ms, ct, reuse),
             stop_on_error, stop_on_stall, delay_between_ms, progress, ct);
 
         var text = FormatResults(chain.Results, chain.Errored, chain.Stalled, chain.Refused, chain.WindowChanged);
@@ -136,7 +137,7 @@ public static class PerformTools
 
     internal static async Task<StepResult> RunStep(ControlGuard control, ParsedStep step, int stepNum, UiTreeService uiTreeService,
         ObservationService observationService, ObservationStore observationStore, ActionExecutor executor, ClickWindowGuard? clickWindows,
-        bool verify, int settleMs, CancellationToken ct)
+        bool verify, int settleMs, CancellationToken ct, SignatureReuse? reuse = null)
     {
         if (step.IsUnknown)
             return new StepResult(stepNum, false, $"Unknown action '{step.Action}'");
@@ -158,7 +159,7 @@ public static class PerformTools
                 clickWindows.BeforeClick(point);
 
             var (text, effect) = await ExecuteStep(step, uiTreeService, observationService, observationStore, executor,
-                verify, settleMs, ct);
+                verify, settleMs, reuse, ct);
             return new StepResult(stepNum, true, text, effect);
         }
         catch (ElementNotFoundException) when (step.GetBool("if_exists") && step.GetString("element") is not null)
@@ -205,15 +206,19 @@ public static class PerformTools
     /// <see cref="ActionEffect"/> value (never parsed from the text).</summary>
     private static async Task<(string Text, ActionEffect? Effect)> ExecuteStep(ParsedStep step, UiTreeService uiTreeService,
         ObservationService observationService, ObservationStore observationStore, ActionExecutor executor,
-        bool verify, int settleMs, CancellationToken ct)
+        bool verify, int settleMs, SignatureReuse? reuse, CancellationToken ct)
     {
         var element = step.GetString("element");
+
+        // Anything that acts without reading the signature afterwards makes the last reading useless.
+        if (element is null || !verify)
+            reuse?.Forget();
 
         if (element is not null && step.Action == "click")
         {
             var (text, outcome) = InputTools.ClickElement(observationService, observationStore, executor, element,
                 step.GetEnum("button", MouseButton.Left), step.GetInt("clicks") ?? 1,
-                step.GetEnum("method", ActionMethod.Auto), verify, settleMs, ct);
+                step.GetEnum("method", ActionMethod.Auto), verify, settleMs, ct, reuse);
             return (text, outcome.Effect);
         }
 
@@ -221,7 +226,7 @@ public static class PerformTools
         {
             var (text, outcome) = InputTools.TypeElement(observationService, observationStore, executor, element,
                 step.GetString("text") ?? throw new ArgumentException("'text' required for type action"),
-                step.GetBool("clear"), step.GetBool("press_enter"), verify, settleMs, ct);
+                step.GetBool("clear"), step.GetBool("press_enter"), verify, settleMs, ct, reuse);
             return (text, outcome.Effect);
         }
 
