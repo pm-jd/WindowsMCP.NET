@@ -359,7 +359,8 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
     bei offenem Menü dieselben 16 Knöpfe und die fünf doppelt gelisteten Einträge (58 → 37). Unverändert: Dialog mit Besitzer, zwei gleichwertige Fenster
     und das Testfenster mit verdeckten Panes (122 Elemente, Prüfung 325 → 335 ms). Wo das Hauptfenster vorher ungeprüft
     blieb, kostet die Prüfung jetzt rund 130 bis 160 ms.
-  - Offen: Vorher/nachher-Messung der Korrektur an Mailprogramm (war verdeckt) und MCS.
+  - Mailprogramm, unverdeckt: dieselben 500 Elemente (Obergrenze der Messung), Prüfung 176 → 189 ms, im Rahmen der Streuung.
+  - Offen: Vorher/nachher-Messung der Korrektur an MCS.
 - [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
