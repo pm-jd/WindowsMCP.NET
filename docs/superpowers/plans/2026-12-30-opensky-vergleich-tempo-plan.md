@@ -325,6 +325,37 @@ Alle brauchen Klicks und laufen deshalb auf einem Testrechner oder in einer VM, 
 
 Ziel nach Stufe 2: mindestens 30 % weniger Runden in M1 bei gleicher Erfolgsquote. Das ist eine Zielmarke, keine Vorhersage.
 
+### 5.3 Ergebnis von M1 (2027-01-01): Zielmarke verfehlt
+
+Testrechner mit Windows 11 (VM, echte Mausklicks), Version 2026.12.8 gegen 2027.01.3, Claude Sonnet 5.6 ohne Kopf, abwechselnd,
+fünf Aufgaben mit je fünf Läufen. Statt des MCS-Dialogs ein eigenes WinForms-Formular mit 1,5 s Ladezeit und Rückfrage.
+PowerShell, Dateien und Registry waren gesperrt. Der Erfolg wurde außerhalb von Claude geprüft (Datei, Ordner, Registry, Anzeige).
+
+| Summe der Mittel über fünf Aufgaben | 2026.12.8 | 2027.01.3 | Unterschied | 95-%-Bereich |
+|---|---:|---:|---:|---:|
+| Erfolg | 25 / 25 | 25 / 25 | – | – |
+| Runden | 43,8 | 48,2 | +10 % | +2 bis +19 % |
+| Werkzeugaufrufe | 69,6 | 57,2 | −18 % | −26 bis −9 % |
+| Gesamtzeit | 228 s | 211 s | −7 % | −14 bis 0 % |
+| Eingabe-Token (mit Cache) | 1,08 Mio. | 1,30 Mio. | +21 % | +7 bis +37 % |
+| Kosten laut Claude Code | 0,52 $ | 0,61 $ | +18 % | +7 bis +30 % |
+
+Median der Gesamtzeit je Aufgabe (alt → neu): Editor 72 → 56 s, Rechner 29 → 31 s, Explorer 42 → 22 s, Ordneroptionen 50 → 63 s,
+Formular 32 → 37 s.
+
+- **`look` spart Aufrufe, keine Runden:** Die alte Version bekam in 106 von 219 Runden mehrere Aufrufe auf einmal, meist Aktion und `Observe`.
+  Die neue in 39 von 241. Die Annahme aus A3, jeder Aufruf koste eine Runde, stimmt für dieses Modell nicht.
+- **Mehr Token:** `look=both` wurde in 66 von 129 Fällen gewählt und liefert Bild und Liste. Die Werkzeugbeschreibungen sind rund 1.160 Token länger.
+- **Fehler, beide Versionen: Tippen ohne Element-Id kommt im Windows-11-Editor falsch an.** In 10 von 10 Läufen, in den gemeldeten
+  Inhalten stand „Messung / 22222222222“ statt „Messung eins / Wert 42“. Claude bemerkte es jedes Mal und tippte neu. Ursache nicht untersucht.
+- **Fehler, beide Versionen: falsche Meldung „the user took over the desktop“.** Nach jeder Auswahl einer Registerkarte im Win32-Dialog
+  über SelectionItem (in 7 von 7 Läufen) wurde danach eine Aktion abgelehnt, in den 3 Läufen ohne diese Auswahl nie. Der Rechner war
+  vorher fast zwei Tage ohne Eingabe. Vermutung: Windows führt die Auswahl selbst als Mausklick aus, ohne unsere Markierung. Traf 5 von 5
+  neuen und 2 von 5 alten Läufen und verzerrt den Vergleich bei den Ordneroptionen.
+- **Kleinigkeit:** `wait` in `Perform` lehnt Kommazahlen wie `1.5` mit `FormatException` ab.
+
+Grenzen: ein Modell, kurze Aufgaben, kein MCS. Der Stand vor den Umbauten ist nachträglich mit der alten Version gemessen.
+
 ---
 
 ## 6. Reihenfolge
@@ -335,14 +366,14 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 - [x] 1a. A1: Markierung von `Wait` und `WaitFor`, Test
 - [x] 1b. A1: Gegenprobe in Claude Code nach der Installation
 - [x] 2. B2: kein zweites PNG
-- [ ] 3. M1 und M2 als Ausgangswert auf dem Testrechner
+- [ ] 3. M1 und M2 als Ausgangswert auf dem Testrechner. M1 nachgeholt mit 2026.12.8, siehe 5.3. M2 offen
 
 **Stufe 2 — Runden sparen**
 - [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. M2 auf dem Testrechner steht aus
 - [x] 5. A4: Stopp bei Fensterwechsel
 - [x] 6. A3: `look` für `Perform` und die Einzelwerkzeuge
 - [x] 7a. C2: Anweisungen anpassen
-- [ ] 7b. M1 wiederholen
+- [x] 7b. M1 wiederholen: Zielmarke verfehlt, siehe 5.3
 
 **Stufe 3 — Lokale Zeit senken**
 - [x] 8a. Neu: Sichtbarkeitsprüfung in `Observe` beschleunigen (Electron-App B: 4,7 von 5,1 s), sie bremst auch `look=state`
