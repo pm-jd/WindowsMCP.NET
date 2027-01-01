@@ -162,8 +162,8 @@ public sealed class ObservationService : IDisposable
     /// a transient window that is gone, else every visible window of the locator's process name and
     /// class in z-order. In those windows: walk the locator path step-by-step over live control-view
     /// children; when that fails, fall back to a unique control-view descendant matching the last
-    /// step's type and key. Fresh UIA calls only (no cache) — the live tree may have changed since
-    /// the locator was captured.
+    /// step's type and key. Every call asks the live tree — it may have changed since the locator was
+    /// captured; only the properties to compare come along with each answer (<see cref="BuildMatchRequest"/>).
     /// </summary>
     public (AutomationElement Element, nint Hwnd)? FindLive(StoredElement stored)
     {
@@ -189,7 +189,7 @@ public sealed class ObservationService : IDisposable
 
             foreach (var (root, hwnd) in roots)
             {
-                if (TryInWindow(hwnd, () => WalkPath(root, locator.Path, 0)) is { } match)
+                if (TryInWindow(hwnd, () => FindByPath(root, locator.Path)) is { } match)
                     return (match, hwnd);
             }
 
@@ -569,6 +569,41 @@ public sealed class ObservationService : IDisposable
         }
     }
 
+    private AutomationElement? FindByPath(AutomationElement root, IReadOnlyList<LocatorStep> path)
+    {
+        using (BuildMatchRequest().Activate())
+            return WalkPath(root, path, 0);
+    }
+
+    /// <summary>What <see cref="MatchesStep"/> and <see cref="IsLiveCollectible"/> compare, fetched in the one call
+    /// that finds the elements instead of one call per element and property. The elements stay live: outside the
+    /// request's scope their properties are read from the application again.</summary>
+    private CacheRequest BuildMatchRequest()
+    {
+        var lib = _automation.PropertyLibrary;
+        var request = new CacheRequest
+        {
+            TreeScope = TreeScope.Element,
+            AutomationElementMode = AutomationElementMode.Full,
+
+            // Needed although the search itself has the same condition: without it UI Automation returned only
+            // one of three matching children (measured on the taskbar and in a Chromium window).
+            TreeFilter = ControlViewCondition(),
+        };
+
+        foreach (var property in new[]
+                 {
+                     lib.Element.ControlType, lib.Element.Name, lib.Element.AutomationId,
+                     lib.Element.IsOffscreen, lib.Element.BoundingRectangle,
+                 })
+        {
+            request.Add(property);
+        }
+
+        return request;
+    }
+
+    /// <summary>Runs inside <see cref="BuildMatchRequest"/>'s scope.</summary>
     private AutomationElement? WalkPath(AutomationElement current, IReadOnlyList<LocatorStep> path, int stepIndex)
     {
         if (stepIndex == path.Count)
@@ -601,6 +636,7 @@ public sealed class ObservationService : IDisposable
             return results;
 
         var condition = new AndCondition(ControlViewCondition(), _automation.ConditionFactory.ByControlType(controlType));
+        using var matchRequest = BuildMatchRequest().Activate();
         foreach (var descendant in root.FindAllDescendants(condition))
         {
             // Same eligibility rule as the collector — a hidden/tiny twin the collector would have

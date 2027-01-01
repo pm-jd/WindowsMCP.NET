@@ -369,7 +369,13 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
   - B3 umgesetzt mit `SignatureReuse`: Kette mit fünf Klicks 6 statt 10 Lesungen, im Testfenster in allen vier Läufen,
     alle Wirkungen richtig gemeldet. Ganze Kette im Mittel 6,9 → 6,3 s (120 Elemente, je 4 Läufe, stark streuend) und
     14,1 → 11,7 s (350 Elemente, je 3 Läufe). Geklickt wurde über UIA-Patterns, nicht mit der Maus.
-- [ ] 8c. B5. Nach den Messungen zu B3 steckt der größte Rest der Zeit vermutlich im Auflösen der Element-Ids
+- [x] 8c. B5: Element-Ids schneller auflösen
+  - Gemessen alt gegen neu, nur lesend, je 24 Elemente in zwei Durchgängen (Mediane): Electron-App 66 → 42 und 50 → 30 ms,
+    Explorer 43 → 35 und 42 → 29 ms, WinForms-Testfenster mit 120 Elementen 181 → 157 und 203 → 191 ms. Alle 144 Treffer
+    sind dieselben Elemente. Der Gewinn je Schritt ist klein, die Vermutung „größter Rest der Zeit“ traf nicht zu.
+  - Falle: Die Abfrage braucht `TreeFilter` wie bei `Observe`. Ohne ihn lieferte UI Automation in der Taskleiste und in
+    Chromium nur eines von drei Kindern, obwohl die Suche dieselbe Bedingung hat.
+  - Nicht an MCS geprüft.
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
 
