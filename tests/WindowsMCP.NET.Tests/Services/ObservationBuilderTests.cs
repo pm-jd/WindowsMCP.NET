@@ -342,6 +342,43 @@ public class ObservationBuilderTests
     }
 
     [Fact]
+    public void ElementsOfTheMainWindow_AreNotTransient_AboveAMinimizedWindow()
+    {
+        var windows = new[] { Window(0x11, "Main"), Window(0x22, "Tool", w: 160, h: 28) with { Minimized = true } };
+        var nodes = new List<ObservedNode>
+        {
+            Node(0, null, 0, 0, "Window", "Main"),
+            Node(1, 0, 1, 0, "Button", "Open"),
+            Node(2, null, 0, 1, "Window", "Tool"),
+        };
+
+        var observation = ObservationBuilder.Build(windows, nodes, 150, Timings, budgetExceeded: false);
+
+        Assert.False(Assert.Single(observation.Elements).Transient);
+    }
+
+    [Fact]
+    public void ElementsOfAMinimizedWindow_AreNotListed()
+    {
+        // Its title-bar buttons are not offscreen for UI Automation, and a hit-test at (-32000, -32000) finds them.
+        var windows = new[] { Window(0x11, "Main"), Window(0x22, "Tool") with { Minimized = true } };
+        var nodes = new List<ObservedNode>
+        {
+            Node(0, null, 0, 0, "Window", "Main"),
+            Node(1, 0, 1, 0, "Button", "Open"),
+            Node(2, null, 0, 1, "Window", "Tool"),
+            Node(3, 2, 1, 1, "Button", "Restore", hitVisible: null),
+            Node(4, 2, 1, 1, "Text", "Status", hitVisible: null),
+        };
+
+        var observation = ObservationBuilder.Build(windows, nodes, 150, Timings, budgetExceeded: false);
+
+        Assert.Equal("Open", Assert.Single(observation.Elements).Name);
+        Assert.Empty(observation.Texts);
+        Assert.Equal(2, observation.Windows.Count);
+    }
+
+    [Fact]
     public void Transient_IsJudgedPerProcess()
     {
         // Desktop scope: the bottom-most window of EACH process is its main window, not only the

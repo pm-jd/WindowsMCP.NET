@@ -72,7 +72,7 @@ public static class ObservationBuilder
         var droppedMemo = new bool?[nodes.Count];
         var dropped = new bool[nodes.Count];
         for (var i = 0; i < nodes.Count; i++)
-            dropped[i] = IsDropped(i, byIndex, droppedMemo);
+            dropped[i] = windows[byIndex[i].Window].Minimized || IsDropped(i, byIndex, droppedMemo);
 
         var siblingIndexes = ComputeSiblingIndexes(nodes);
         var childrenByParent = BuildChildrenByParent(nodes);
@@ -103,7 +103,7 @@ public static class ObservationBuilder
         var trimmed = ordered.Take(Math.Max(0, maxElements)).ToList();
 
         var ids = AssignIds(trimmed.Select(c => (c.Locator, windows[c.Node.Window].Handle)).ToList());
-        var mainWindowByPid = MainWindowIndexByPid(windows);
+        var roles = new WindowRoles(windows);
 
         var elements = new List<ObservedElement>(trimmed.Count);
         string? focusId = null;
@@ -121,7 +121,7 @@ public static class ObservationBuilder
                 EmittedValue(node), node.Toggle, node.Selected, node.Expand, node.Enabled, node.Rect, locator)
             {
                 WindowHandle = window.Handle,
-                Transient = mainWindowByPid[window.Pid] != node.Window,
+                Transient = !roles.IsMain(node.Window),
             };
             elements.Add(element);
 
@@ -236,17 +236,6 @@ public static class ObservationBuilder
         return ids;
     }
 
-    /// <summary>Index of the bottom-most window of each process — its main window; every window of
-    /// that process stacked above it (popup, menu, dialog) is transient. <paramref name="windows"/>
-    /// is topmost-first, so the last index per pid wins.</summary>
-    private static Dictionary<int, int> MainWindowIndexByPid(IReadOnlyList<ObservedWindow> windows)
-    {
-        var mainWindowByPid = new Dictionary<int, int>();
-        for (var i = 0; i < windows.Count; i++)
-            mainWindowByPid[windows[i].Pid] = i;
-        return mainWindowByPid;
-    }
-
     /// <summary>
     /// Whether <paramref name="index"/>'s node is dropped together with its subtree: cascades from an
     /// already-dropped parent, or the node itself has <c>HitVisible == false</c> — except a
@@ -269,20 +258,20 @@ public static class ObservationBuilder
         {
             result = true;
         }
-        else if (node.HitVisible == false)
-        {
-            var parent = byIndex[parentIndex];
-            var exemptTabItem = node.ControlType == "TabItem" && parent.ControlType == "Tab" && !node.InOtherWindow;
-            result = !exemptTabItem;
-        }
         else
         {
-            result = false;
+            result = IsDroppedByHitTest(node, byIndex[parentIndex]);
         }
 
         memo[index] = result;
         return result;
     }
+
+    /// <summary>The node's own part of <see cref="IsDropped"/> (its parent is kept). Shared with
+    /// <see cref="VisibilityPass"/>, which asks nothing about the children of a dropped node.</summary>
+    internal static bool IsDroppedByHitTest(ObservedNode node, ObservedNode? parent) =>
+        node.HitVisible == false
+        && !(node.ControlType == "TabItem" && parent?.ControlType == "Tab" && !node.InOtherWindow);
 
     /// <summary>
     /// Per-node count of earlier siblings (same Parent, lower Index) sharing the same

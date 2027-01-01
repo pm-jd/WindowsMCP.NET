@@ -14,8 +14,8 @@ namespace WindowsMcpNet.Services;
 /// <summary>
 /// Live UIA collector behind the <c>Observe</c> tool. Resolves the target top-level windows for a
 /// scope, walks one cached subtree per window (see <see cref="ObservationBuilder"/>'s header for the
-/// node-list contract this must satisfy), hit-tests visibility for the bottom-most (main) window of
-/// each process, and hands the raw node list to <see cref="ObservationBuilder"/>. A window that does
+/// node-list contract this must satisfy), hit-tests visibility in the application windows of
+/// each process (<see cref="WindowRoles"/>), and hands the raw node list to <see cref="ObservationBuilder"/>. A window that does
 /// not answer UI Automation is reported as unreadable instead of being skipped
 /// (<see cref="ReadWindow"/>). Also resolves a
 /// stored <see cref="ElementLocator"/> back to a live <see cref="AutomationElement"/> for verified
@@ -374,6 +374,9 @@ public sealed class ObservationService : IDisposable
                     rect)
                 {
                     Unreadable = root is null,
+                    Minimized = User32.IsIconic(handle),
+                    Owner = User32.GetWindow(handle, User32.GW_OWNER),
+                    Popup = IsPopup(handle),
                 });
 
                 if (root is not null)
@@ -471,51 +474,29 @@ public sealed class ObservationService : IDisposable
             WalkNode(child, index, depth + 1, windowIndex, nodes, byRuntimeId, ct);
     }
 
-    /// <summary>Hit-tests only the nodes of the bottom-most (main) window of each process — windows
-    /// stacked above it (popups, menus, dialogs) are trusted without hit-testing. A node whose centre
+    /// <summary>Hit-tests only the nodes of application windows — dialogs, menus and
+    /// owned panes lie above their window and are trusted (<see cref="WindowRoles"/>). A node whose centre
     /// lies in another top-level window is not visible (<see cref="ClassifyHit"/>). Runs after the
     /// collecting <see cref="CacheRequest"/>'s scope has closed, so <c>_automation.FromPoint</c> below
     /// makes a fresh, non-cached query — matching the working reference (mcsprobe). The time budget
-    /// stops the UIA queries only; the Win32 pre-check still runs for every remaining node. Returns
-    /// whether the budget left a node without its UIA hit-test.</summary>
+    /// stops the UIA queries only; the Win32 pre-check still runs for every remaining node. How many UIA
+    /// queries are needed is decided by <see cref="VisibilityPass"/>. Returns whether the budget left a node without its UIA
+    /// hit-test.</summary>
     private bool HitTest(
         List<ObservedWindow> windows, List<ObservedNode> nodes, Dictionary<string, int> byRuntimeId,
         Stopwatch stopwatch, CancellationToken ct)
     {
-        var lastWindowIndexByPid = new Dictionary<int, int>();
-        for (var i = 0; i < windows.Count; i++)
-            lastWindowIndexByPid[windows[i].Pid] = i;
-
-        var budgetExceeded = false;
-        for (var i = 0; i < nodes.Count; i++)
-        {
-            ct.ThrowIfCancellationRequested();
-
-            var node = nodes[i];
-            if (node.Parent is null || !HitTestableTypes.Contains(node.ControlType))
-                continue;
-            if (lastWindowIndexByPid[windows[node.Window].Pid] != node.Window)
-                continue; // window stacked above the main window of its process — trusted as visible
-
-            var nodeIndex = i;
-            var centre = new Point(node.Rect.X + node.Rect.Width / 2, node.Rect.Y + node.Rect.Height / 2);
-            var hit = ClassifyHit(
-                WindowHit.TopLevelOf(WindowHit.WindowAt(centre)), windows[node.Window].Handle,
-                budgetSpent: stopwatch.Elapsed >= Budget,
-                () => IsUiaHit(node, nodeIndex, centre, nodes, byRuntimeId));
-            if (hit == NodeHit.NotTested)
-            {
-                budgetExceeded = true; // the node keeps HitVisible = null and the observation is truncated
-                continue;
-            }
-
-            nodes[i] = node with { HitVisible = hit == NodeHit.Visible, InOtherWindow = hit == NodeHit.InOtherWindow };
-        }
-
-        return budgetExceeded;
+        var roles = new WindowRoles(windows);
+        return VisibilityPass.Run(
+            windows, nodes,
+            node => node.Parent is not null && HitTestableTypes.Contains(node.ControlType)
+                    && roles.IsHitTested(node.Window),
+            centre => WindowHit.TopLevelOf(WindowHit.WindowAt(centre)),
+            centre => UiaHitAt(centre, byRuntimeId),
+            () => stopwatch.Elapsed >= Budget, ct);
     }
 
-    /// <summary>What the hit-test found for one node of a main window (see <see cref="ClassifyHit"/>).</summary>
+    /// <summary>What the hit-test found for one node of a hit-tested window (see <see cref="ClassifyHit"/>).</summary>
     internal enum NodeHit
     {
         /// <summary>The UIA hit-test at the node's centre found the node.</summary>
@@ -534,7 +515,7 @@ public sealed class ObservationService : IDisposable
     }
 
     /// <summary>
-    /// Whether a node of a hit-tested (main) window is visible at its centre. First the Win32 question
+    /// Whether a node of a hit-tested window is visible at its centre. First the Win32 question
     /// (<see cref="WindowHit"/>): is the top-level window at that point the node's own window at all?
     /// WinForms lists the items of an open drop-down — and the controls of an owned dialog — under the
     /// main window as well; those copies are drawn in the popup's window, cannot be clicked in the main
@@ -556,48 +537,19 @@ public sealed class ObservationService : IDisposable
         return uiaHitTest() ? NodeHit.Visible : NodeHit.Hidden;
     }
 
-    /// <summary>An element is visible at its own centre point when the live hit-test there resolves to
-    /// the node itself, one of its descendants (an inner element intercepted the point), or one of its
-    /// ancestors (the node itself isn't independently hit-testable, e.g. list/tree items).</summary>
-    private bool IsUiaHit(
-        ObservedNode node, int nodeIndex, Point centre, List<ObservedNode> nodes, Dictionary<string, int> byRuntimeId)
+    /// <summary>The live UIA hit-test: index of the collected node at <paramref name="point"/>, null
+    /// when it failed or found an element that was not collected.</summary>
+    private int? UiaHitAt(Point point, Dictionary<string, int> byRuntimeId)
     {
-        AutomationElement hit;
         try
         {
-            hit = _automation.FromPoint(centre);
+            var runtimeId = _automation.FromPoint(point).Properties.RuntimeId.ValueOrDefault ?? [];
+            return byRuntimeId.TryGetValue(string.Join('.', runtimeId), out var index) ? index : null;
         }
         catch (Exception)
         {
-            return false;
+            return null;
         }
-
-        string runtimeIdKey;
-        try
-        {
-            runtimeIdKey = string.Join('.', hit.Properties.RuntimeId.ValueOrDefault ?? []);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-
-        if (!byRuntimeId.TryGetValue(runtimeIdKey, out var hitIndex))
-            return false;
-
-        for (int? k = hitIndex; k is not null; k = nodes[k.Value].Parent)
-        {
-            if (k == nodeIndex)
-                return true;
-        }
-
-        for (int? k = node.Parent; k is not null; k = nodes[k.Value].Parent)
-        {
-            if (k == hitIndex)
-                return true;
-        }
-
-        return false;
     }
 
     // --- Live resolution (FindLive) ------------------------------------------------------------------
@@ -765,6 +717,13 @@ public sealed class ObservationService : IDisposable
     {
         var owner = User32.GetWindow(handle, User32.GW_OWNER);
         return owner != nint.Zero && !User32.IsWindowEnabled(owner);
+    }
+
+    /// <summary><c>WS_POPUP</c> without a full caption: menu, drop-down list, tooltip, borderless window.</summary>
+    private static bool IsPopup(nint handle)
+    {
+        var style = (long)User32.GetWindowLongPtr(handle, User32.GWL_STYLE);
+        return (style & User32.WS_POPUP) != 0 && (style & User32.WS_CAPTION) != User32.WS_CAPTION;
     }
 
     private static string GetProcessName(uint pid)

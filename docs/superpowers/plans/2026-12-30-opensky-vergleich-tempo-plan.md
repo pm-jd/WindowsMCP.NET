@@ -344,7 +344,23 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 - [ ] 7b. M1 wiederholen
 
 **Stufe 3 — Lokale Zeit senken**
-- [ ] 8a. Neu: Sichtbarkeitsprüfung in `Observe` beschleunigen (Electron-App B: 4,7 von 5,1 s), sie bremst auch `look=state`
+- [x] 8a. Neu: Sichtbarkeitsprüfung in `Observe` beschleunigen (Electron-App B: 4,7 von 5,1 s), sie bremst auch `look=state`
+  - Umgesetzt mit `VisibilityPass` und `LayerOrder`: UI Automation wird nur noch gefragt, wo frühere Antworten nichts zeigen. Gemessen alt gegen neu (Median aus 6 Läufen, nur die Prüfung): Mailprogramm mit 500 Elementen 2.452 → 163 ms, WinForms-Testfenster mit verdeckten Panes 718 → 329 ms.
+  - Gleiche Elemente im WinForms-Fenster. Im Mailprogramm eine Abweichung, dort war die alte Antwort falsch: ein sichtbarer Button fehlte, weil sein Bild als „offscreen“ gemeldet wird.
+  - Nebenbefund: Chromium antwortet auf die erste Abfrage an einem Punkt teils anders als auf die folgenden (14 von 142 Elementen). Nicht behoben.
+  - Vergleich an MCS (31.12.2026): alt und neu liefern dieselben Elemente, aber kein Zeitgewinn: Das Hauptfenster
+    wird in beiden Versionen nicht geprüft. Als Hauptfenster gilt das unterste Fenster des Prozesses, und das ist
+    dort ein minimiertes Nebenfenster. Mit einer Messvariante, die das größte Fenster prüft: wieder dieselben
+    Elemente, 25 statt 32 Abfragen, Prüfung 702 → 439 ms (Median aus je 4 Läufen).
+  - Behoben mit `WindowRoles`: Geprüft werden alle eigenständigen Fenster eines Prozesses, nicht mehr nur das unterste.
+    Minimierte Fenster liefern keine Elemente. Dialoge, Menüs und Panes mit Besitzerfenster gelten weiter als sichtbar.
+  - Gemessen an WinForms-Testfenstern (01.01.2027, sichtbarer Desktop): Mit minimiertem Nebenfenster zuunterst fallen
+    genau die 16 Knöpfe einer verdeckten Pane, das verdeckte Fenster dahinter und das minimierte Fenster weg (61 → 32 Elemente),
+    bei offenem Menü dieselben 16 Knöpfe und die fünf doppelt gelisteten Einträge (58 → 37). Unverändert: Dialog mit Besitzer, zwei gleichwertige Fenster
+    und das Testfenster mit verdeckten Panes (122 Elemente, Prüfung 325 → 335 ms). Wo das Hauptfenster vorher ungeprüft
+    blieb, kostet die Prüfung jetzt rund 130 bis 160 ms.
+  - Mailprogramm, unverdeckt: dieselben 500 Elemente (Obergrenze der Messung), Prüfung 176 → 189 ms, im Rahmen der Streuung.
+  - Offen: Vorher/nachher-Messung der Korrektur an MCS.
 - [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
