@@ -161,6 +161,10 @@ Bei allen Maßnahmen wird nur die Idee übernommen, kein Code. Zur Lizenz siehe 
 
 ### B1 — Kleinere Bilder ohne falsche Koordinaten
 
+- **Ergebnis (2027-01-01): anders umgesetzt als geplant.** Ein ausgeschnittenes Fenster senkt die Trefferquote, siehe 5.4. Das Bild
+  beginnt deshalb immer bei (0, 0) und endet am rechten und unteren Rand der Fenster im Vordergrund. Es gilt für `look`, `Perform` und
+  `Observe` (dort vorher ausgeschnitten, verkleinert und ohne Hinweis). `image_format` für `Screenshot` entfällt: JPEG spart keine Token
+  und machte die Antwort nicht messbar schneller.
 - **Nutzen:** Das Bild nach einer Aktion kostet weniger Token. Ein Fenster mit 1280 × 800 braucht rund 1.330 statt 4.784. Ob Claude dadurch schneller antwortet, ist offen [V] und wird gemessen.
 - **Beleg:** `Perform`, `Screenshot` und `Context` senden PNG in voller Auflösung (`ScreenCaptureService.cs:98-105`) [G]. Auf dem Messrechner waren das 370 KB, als JPEG mit 1568 px 137 KB [M].
 - **Änderung:** Für `look=image` nur das Vordergrundfenster aufnehmen, unverkleinert und als JPEG. Die Lage steht wie bei `region` im Text (`DisplayLayout.OriginNote`). Nicht verkleinern, solange das Modell in Pixeln klickt. Für `Screenshot` ein Parameter `image_format`, Vorgabe bleibt PNG.
@@ -325,7 +329,104 @@ Alle brauchen Klicks und laufen deshalb auf einem Testrechner oder in einer VM, 
 
 Ziel nach Stufe 2: mindestens 30 % weniger Runden in M1 bei gleicher Erfolgsquote. Das ist eine Zielmarke, keine Vorhersage.
 
----
+### 5.3 Ergebnis von M1 (2027-01-01): Zielmarke verfehlt
+
+Testrechner mit Windows 11 (VM, echte Mausklicks), Version 2026.12.8 gegen 2027.01.3, Claude Sonnet 5.6 ohne Kopf, abwechselnd,
+fünf Aufgaben mit je fünf Läufen. Statt des MCS-Dialogs ein eigenes WinForms-Formular mit 1,5 s Ladezeit und Rückfrage.
+PowerShell, Dateien und Registry waren gesperrt. Der Erfolg wurde außerhalb von Claude geprüft (Datei, Ordner, Registry, Anzeige).
+
+| Summe der Mittel über fünf Aufgaben | 2026.12.8 | 2027.01.3 | Unterschied | 95-%-Bereich |
+|---|---:|---:|---:|---:|
+| Erfolg | 25 / 25 | 25 / 25 | – | – |
+| Runden | 43,8 | 48,2 | +10 % | +2 bis +19 % |
+| Werkzeugaufrufe | 69,6 | 57,2 | −18 % | −26 bis −9 % |
+| Gesamtzeit | 228 s | 211 s | −7 % | −14 bis 0 % |
+| Eingabe-Token (mit Cache) | 1,08 Mio. | 1,30 Mio. | +21 % | +7 bis +37 % |
+| Kosten laut Claude Code | 0,52 $ | 0,61 $ | +18 % | +7 bis +30 % |
+
+Median der Gesamtzeit je Aufgabe (alt → neu): Editor 72 → 56 s, Rechner 29 → 31 s, Explorer 42 → 22 s, Ordneroptionen 50 → 63 s,
+Formular 32 → 37 s.
+
+- **`look` spart Aufrufe, keine Runden:** Die alte Version bekam in 106 von 219 Runden mehrere Aufrufe auf einmal, meist Aktion und `Observe`.
+  Die neue in 39 von 241. Die Annahme aus A3, jeder Aufruf koste eine Runde, stimmt für dieses Modell nicht.
+- **Mehr Token:** `look=both` wurde in 66 von 129 Fällen gewählt und liefert Bild und Liste. Die Werkzeugbeschreibungen sind rund 1.160 Token länger.
+- **Fehler, beide Versionen: Tippen ohne Element-Id kam im Windows-11-Editor falsch an.** In 10 von 10 Läufen, in den gemeldeten
+  Inhalten stand „Messung / 22222222222“ statt „Messung eins / Wert 42“. Claude bemerkte es jedes Mal und tippte neu.
+  **Behoben (`TextTyper`):** Der Editor hängt nach einem Leerzeichen kurz nach, wartende Unicode-Tasten werden dann alle zum zuletzt
+  gesendeten Zeichen. Pausen zwischen Wörtern oder Zeichen (1 bis 40 ms) halfen nicht, der Text geht dort jetzt in einer Nachricht hinein.
+- **Fehler, beide Versionen: falsche Meldung „the user took over the desktop“.** Nach jeder Auswahl einer Registerkarte im Win32-Dialog
+  über SelectionItem (in 7 von 7 Läufen) wurde danach eine Aktion abgelehnt, in den 3 Läufen ohne diese Auswahl nie. Traf 5 von 5
+  neuen und 2 von 5 alten Läufen und verzerrt den Vergleich bei den Ordneroptionen.
+  **Behoben (`HookClassifier.IsAccessibilityKey`):** Windows drückt bei solchen Aufrufen selbst die reservierte Taste 0xB9, unser
+  Schutz hielt das für den Menschen.
+- Beide Korrekturen sind auf dem Testrechner gegengeprüft: alte Version in allen Fällen falsch, neue in allen richtig. M1 ist damit
+  nicht wiederholt.
+- **Kleinigkeit:** `wait` in `Perform` lehnt Kommazahlen wie `1.5` mit `FormatException` ab.
+
+Grenzen: ein Modell, kurze Aufgaben, kein MCS. Der Stand vor den Umbauten ist nachträglich mit der alten Version gemessen.
+
+### 5.4 Ergebnis von M3 und neue Nutzenmessung (2027-01-01)
+
+M3: 24 Ziele in vier Fenstern (Formular, Rechner, Explorer, Ordneroptionen) auf 1920 × 1080, Claude Sonnet 5.6 nennt die Klickstelle.
+
+| Was das Modell sieht | Treffer | Eingabe-Token je Frage | Antwortzeit | Größe |
+|---|---:|---:|---:|---:|
+| Ganzer Bildschirm, PNG | 48 / 48 | 3.445 | 0,95 s | 1.472 KB |
+| Ganzer Bildschirm, JPEG | 48 / 48 | 3.445 | 0,88 s | 182 KB |
+| Fenster ausgeschnitten, Lage im Text | 123 / 144 | 1.660 | 0,84 bis 1,13 s | 54 bis 61 KB |
+| Ab (0, 0) bis Fensterrand, mit Hinweis, JPEG | 96 / 96 | 2.140 | 0,79 bis 0,83 s | 91 KB |
+| Ab (0, 0) bis Fensterrand, mit Hinweis, PNG | 48 / 48 | 2.144 | 0,87 bis 0,93 s | 529 KB |
+| Nur Elementliste | 48 / 48 | 1.864 | 0,71 s | – |
+
+- Kleinere Bilder sparen Token, aber kaum Antwortzeit. Die Fehler beim Ausschnitt entstanden fast alle, weil die Lage nicht addiert wurde.
+- Ohne den Hinweis trafen nur 26 von 96: Das Modell kannte die Bildschirmgröße und hielt das Bild für verkleinert.
+
+Nutzen wie in 5.3, neuer Stand mit B1 und den beiden Korrekturen, je drei Läufe, später am selben Tag und nicht abwechselnd:
+
+| Summe der Mittel über fünf Aufgaben | 2026.12.8 | 2027.01.3 | neuer Stand | gegen 2026.12.8 (95-%-Bereich) |
+|---|---:|---:|---:|---:|
+| Erfolg | 25 / 25 | 25 / 25 | 15 / 15 | – |
+| Runden | 43,8 | 48,2 | 41,0 | −6 % (−12 bis 0) |
+| Werkzeugaufrufe | 69,6 | 57,2 | 46,7 | −33 % (−39 bis −26) |
+| Gesamtzeit | 228 s | 211 s | 161 s | −29 % (−34 bis −24) |
+| Eingabe-Token | 1,08 Mio. | 1,30 Mio. | 1,02 Mio. | −5 % (−14 bis +4) |
+
+Die Zielmarke von 30 % weniger Runden ist weiter verfehlt, die Zeit sinkt aber deutlich. Welcher Anteil auf B1 und welcher auf die
+Korrekturen entfällt, ist nicht getrennt gemessen.
+
+### 5.5 Ergebnis von M2 (2027-01-01): Startwerte bleiben
+
+Testrechner mit Windows 11 (VM), echte Maus- und Tastatureingaben, 18 Aktionen in Editor, Rechner, Explorer, Ordneroptionen,
+Startmenü und einem WinForms-Formular, je 6 Läufe. Aufgenommen wurde derselbe Ausschnitt wie bei `ScreenSettler`, alle 25 bis 40 ms,
+2,6 s lang. Die Regel wurde danach auf den Aufnahmen nachgerechnet, nicht im Server gemessen. Zeit null ist das Ende der Eingabe.
+
+| Aktion (Median) | erste Änderung | ganz ruhig |
+|---|---:|---:|
+| Text tippen, Ziffer, Reiter wechseln | 0 ms | 0 bis 36 ms |
+| Ordner öffnen, neuer Ordner, Auswahlliste, Rückfrage | 0 bis 92 ms | 92 bis 345 ms |
+| Menüs, Kontextmenü | 30 bis 216 ms | 352 bis 422 ms |
+| Neues Explorer-Fenster, Häkchen, Suchleiste | 32 bis 77 ms | 520 bis 692 ms |
+| Speichern-Dialog | 131 ms | 1.018 ms |
+| Startmenü | 0 ms | 2.082 ms |
+
+Ohne das Formular, das absichtlich 1,5 s lädt (102 Läufe). „Grob falsch“ heißt: Mehr als 5 % des Bildes weichen vom Endbild ab,
+oder ein Fenster fehlt.
+
+| Mindestzeit / Abstand | Bild im Mittel nach | grob falsch | kleine Reste |
+|---|---:|---:|---:|
+| 200 / 100 ms | 444 ms | 4 | 17 |
+| 300 / 100 ms | 493 ms | 2 | 16 |
+| **400 / 100 ms (heute)** | **546 ms** | **1** | **18** |
+| 600 / 100 ms | 689 ms | 0 | 11 |
+| 400 / 200 ms | 688 ms | 0 | 6 |
+
+- Entscheidung: 400, 100 und 1.200 ms bleiben. Die Obergrenze wurde nie erreicht, das späteste Bild kam nach 920 ms.
+- Der eine grobe Fehler war ein Kontextmenü, das sich erst nach mehr als 600 ms zeigte. Ein Abstand von 200 ms hätte
+  ihn vermieden, kostet aber jede Kette im Mittel 140 ms.
+- Die kleinen Reste: Der Editor zeichnet Suchleiste (0,1 % der Bildpunkte) und Speichern-Dialog (0,3 %) in zwei Schüben fertig, das
+  Startmenü einen Teil seines Inhalts nach 1,5 s (1,5 bis 2 %). Menü und Dialog sind auf diesen Bildern schon da.
+- Das Formular mit 1,5 s Ladezeit war in allen 6 Läufen zu früh fotografiert, wie erwartet. Dafür gibt es `wait_for` (C1).
+- Nicht gemessen: MCS, langsamere Rechner, erster Start eines Programms, 2026.12.8 zum Vergleich.
 
 ## 6. Reihenfolge
 
@@ -335,14 +436,14 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 - [x] 1a. A1: Markierung von `Wait` und `WaitFor`, Test
 - [x] 1b. A1: Gegenprobe in Claude Code nach der Installation
 - [x] 2. B2: kein zweites PNG
-- [ ] 3. M1 und M2 als Ausgangswert auf dem Testrechner
+- [x] 3. M1 und M2 auf dem Testrechner: nachgeholt, siehe 5.3 und 5.5
 
 **Stufe 2 — Runden sparen**
-- [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. M2 auf dem Testrechner steht aus
+- [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. Startwerte mit M2 bestätigt, siehe 5.5
 - [x] 5. A4: Stopp bei Fensterwechsel
 - [x] 6. A3: `look` für `Perform` und die Einzelwerkzeuge
 - [x] 7a. C2: Anweisungen anpassen
-- [ ] 7b. M1 wiederholen
+- [x] 7b. M1 wiederholen: Zielmarke verfehlt, siehe 5.3
 
 **Stufe 3 — Lokale Zeit senken**
 - [x] 8a. Neu: Sichtbarkeitsprüfung in `Observe` beschleunigen (Electron-App B: 4,7 von 5,1 s), sie bremst auch `look=state`
@@ -376,8 +477,16 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
   - Falle: Die Abfrage braucht `TreeFilter` wie bei `Observe`. Ohne ihn lieferte UI Automation in der Taskleiste und in
     Chromium nur eines von drei Kindern, obwohl die Suche dieselbe Bedingung hat.
   - Nicht an MCS geprüft.
-- [ ] 9. M3, danach B1
-- [ ] 10. Über `feat/expect` entscheiden, danach C1
+- [x] 9. M3, danach B1: siehe 5.4
+- [x] 10. C1: `wait_for` als Schritt in `Perform`
+  - Baut nur auf `WaitFor` auf (`WaitForTools.Run`) und braucht `feat/expect` nicht. Über den Branch muss dafür nicht entschieden werden.
+  - Nicht erfüllt oder nicht prüfbar: Die Kette endet immer, auch mit `stop_on_error=false`. `changed` ist gesperrt, weil die
+    Änderung vor Beginn des Schritts schon vorbei sein kann.
+  - Dabei geschlossen: Greift während einer langen Wartezeit jemand ein und ist die Sperrzeit wieder um, hätte die Kette
+    weitergetippt. `ControlTurn` lehnt den nächsten Schritt jetzt ab.
+  - Geprüft auf dem Testrechner (01.01.2027, WinForms-Testfenster, je ein Lauf): Dialog nach 2,5 s, Text landet im Dialog, ganze Kette
+    3,9 s; Warten auf ein Element im Dialog; Dialog bleibt aus, es wird nichts getippt; Taste während der Wartezeit, der nächste
+    Schritt wird abgelehnt. Nicht an MCS geprüft, Nutzen in Runden nicht gemessen.
 
 Nach Stufe 2 entscheiden die Messwerte, ob und in welcher Reihenfolge Stufe 3 nötig ist.
 

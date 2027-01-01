@@ -16,8 +16,7 @@ public class PerformSettleTests
     private ScreenCaptureService Screen(bool moving) => new(r =>
     {
         var bitmap = new Bitmap(r.Width, r.Height);
-        if (r.Size != Area.Size) return bitmap; // the picture for the caller
-        _watched++;
+        _watched++; // the last one is the picture for the caller
         if (moving)
             using (var g = Graphics.FromImage(bitmap)) g.Clear(Color.FromArgb(_watched, 0, 0));
         return bitmap;
@@ -43,8 +42,9 @@ public class PerformSettleTests
         var result = await Shoot(moving: false, settleMaxMs: 1200);
 
         Assert.IsType<ImageContentBlock>(result[0]);
-        Assert.Equal(2, _watched);
-        Assert.Equal("Completed. 1/1 succeeded.", Text(result));
+        Assert.Equal(2 + 1, _watched);
+        Assert.StartsWith("Completed. 1/1 succeeded.", Text(result));
+        Assert.DoesNotContain("still changing", Text(result));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class PerformSettleTests
         var result = await Shoot(moving: true, settleMaxMs: 0);
 
         Assert.IsType<ImageContentBlock>(result[0]);
-        Assert.Equal(0, _watched);
+        Assert.Equal(1, _watched);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class PerformSettleTests
     {
         var screen = Screen(moving: true);
 
-        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, Looker(screen),
+        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, Looker(screen), null!,
             JsonElement.Parse("""[{"action":"wait","duration":0}]"""), snapshot_after: false,
             ct: TestContext.Current.CancellationToken);
 

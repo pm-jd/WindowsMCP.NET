@@ -27,7 +27,7 @@ public class PerformProgressTests
         var steps = JsonElement.Parse("""[{"action":"wait","duration":0},{"action":"wait","duration":0},{"action":"wait","duration":0}]""");
         var recorder = new Recorder();
 
-        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, ActionLookTests.NoLook, steps, snapshot_after: false, delay_between_ms: 0,
+        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, ActionLookTests.NoLook, null!, steps, snapshot_after: false, delay_between_ms: 0,
             progress: recorder, ct: TestContext.Current.CancellationToken);
 
         Assert.Equal([1f, 2f, 3f], recorder.Items.Select(i => i.Progress));
@@ -40,7 +40,7 @@ public class PerformProgressTests
     {
         var steps = JsonElement.Parse("""[{"action":"wait","duration":0}]""");
 
-        var result = await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, ActionLookTests.NoLook, steps, snapshot_after: false,
+        var result = await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, ActionLookTests.NoLook, null!, steps, snapshot_after: false,
             ct: TestContext.Current.CancellationToken);
 
         Assert.Contains(result.OfType<TextContentBlock>(), t => t.Text.Contains("Completed. 1/1 succeeded."));

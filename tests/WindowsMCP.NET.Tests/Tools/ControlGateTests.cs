@@ -96,7 +96,7 @@ public class ControlGateTests
     [Fact]
     public async Task Perform_WithAUserOnTheDesktop_RefusesTheFirstActingStep()
     {
-        var result = await PerformTools.Perform(UserHasTheDesktop(), null!, null!, null!, null!, ActionLookTests.NoLook,
+        var result = await PerformTools.Perform(UserHasTheDesktop(), null!, null!, null!, null!, ActionLookTests.NoLook, null!,
             JsonElement.Parse("""[{"action":"wait","duration":0},{"action":"shortcut","shortcut":"ctrl+shift+alt+f24"},{"action":"wait","duration":0}]"""),
             stop_on_error: false, snapshot_after: false, delay_between_ms: 0, ct: TestContext.Current.CancellationToken);
         var text = ((TextContentBlock)result[0]).Text;

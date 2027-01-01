@@ -18,13 +18,7 @@ public sealed class InputDriver : IInputDriver
 
     public void TypeText(string text, bool clear, bool pressEnter)
     {
-        if (clear)
-            InputFactory.ClearLine();
-
-        InputFactory.Send(InputFactory.BuildTextInputs(text));
-
-        if (pressEnter)
-            InputFactory.PressEnter();
+        TextTyper.Type(TextKeyboard.Instance, text, clear, pressEnter, clicked: null);
     }
 
     public void PressEnter() => InputFactory.PressEnter();

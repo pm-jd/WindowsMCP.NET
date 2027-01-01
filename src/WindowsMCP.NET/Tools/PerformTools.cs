@@ -12,22 +12,27 @@ namespace WindowsMcpNet.Tools;
 [McpServerToolType]
 public static class PerformTools
 {
-    private static readonly HashSet<string> ValidActions = ["click", "type", "shortcut", "scroll", "move", "wait"];
+    private static readonly HashSet<string> ValidActions = ["click", "type", "shortcut", "scroll", "move", "wait", "wait_for"];
+
+    /// <summary>A chain with several waits must not outlast the client's patience; WaitFor itself allows more.</summary>
+    private const double MaxWaitSeconds = 30;
 
     [McpServerTool(Name = "Perform", Destructive = true, OpenWorld = true, ReadOnly = false)]
     [Description("Execute a sequence of UI actions in one call. " +
                  "steps: array of {action, ...params}. " +
-                 "Supported actions: click, type, shortcut, scroll, move, wait. " +
+                 "Supported actions: click, type, shortcut, scroll, move, wait, wait_for. " +
                  "click and type steps accept 'element' (an id from Observe, resolved against the live UI when the step runs; click also 'method': auto|pattern|mouse — " +
                  "auto clicks buttons, links and plain menu items with the mouse when that is safe, because an Invoke that opens a modal dialog blocks UI Automation for the application until the dialog is closed). " +
                  "On a type step with 'element', clear=false (the default) appends the text to the field's current value; pass clear=true to set the field to exactly the text; clearing by keyboard sends Home, Shift+End, Delete (only the caret's line in a multi-line field). " +
                  "Element steps report their effect (changed, unchanged, value_verified, value_mismatch, not_verified); " +
                  "after 3 consecutive element steps without visible change the chain stops (stop_on_stall). " +
                  "Before each further click at coordinates or a label the chain also stops when another window has come to the front since the previous one, e.g. a dialog opened (stop_on_window_change; keys are still sent). " +
+                 "wait_for waits until a condition of the WaitFor tool holds before the next step runs (same parameters: condition, text, window, scope, process, interval, stable_for; timeout at most 30 s, default 10; not 'changed'); " +
+                 "not met in time, the chain ends there and nothing more is sent. To type into a window that is about to open, wait for active_window — window_exists is met before it has the focus. " +
                  "if_exists skips a step whose element id or label is not found. " +
                  "The screenshot is taken once the foreground window has stopped changing (at least 0.4 s, at most settle_max_ms), so no trailing wait step is needed; " +
-                 "for a reaction that starts later use WaitFor. " +
-                 "Returns step-by-step results with a screenshot, or what 'look' asks for: state gives the elements with ids for the next action.")]
+                 "for a reaction that starts later end with a wait_for step. " +
+                 "Returns step-by-step results with a screenshot (primary display up to the right and lower edge of the foreground windows), or what 'look' asks for: state gives the elements with ids for the next action.")]
     public static async Task<IList<ContentBlock>> Perform(
         ControlGuard control,
         UiTreeService uiTreeService,
@@ -35,6 +40,7 @@ public static class PerformTools
         ObservationStore observationStore,
         ActionExecutor executor,
         ActionLook looker,
+        DesktopService desktop,
         [Description("Array of action steps: [{action, ...params}]")] JsonElement steps,
         [Description("Stop executing on first error")] bool stop_on_error = true,
         [Description("Capture screenshot after execution")] bool snapshot_after = true,
@@ -54,16 +60,17 @@ public static class PerformTools
 
         // Only a caller that asked with 'look' gets "screen unchanged" instead of a picture, and only when something was done.
         var wanted = look ?? (snapshot_after ? Look.Image : Look.None);
-        using var before = look is not null && parsed.Any(s => s.Action != "wait") ? looker.Before(wanted) : null;
+        using var before = look is not null && parsed.Any(s => Acts(s)) ? looker.Before(wanted) : null;
 
         var clickWindows = stop_on_window_change ? new ClickWindowGuard(new ClickWindows()) : null;
         using var reuse = looker.ReuseSignatures();
+        var turn = new ControlTurn(control);
         var chain = await RunChain(parsed,
-            (step, stepNum) => RunStep(control, step, stepNum, uiTreeService, observationService, observationStore, executor,
-                clickWindows, verify, settle_ms, ct, reuse),
+            (step, stepNum) => RunStep(turn, step, stepNum, uiTreeService, observationService, observationStore, executor,
+                desktop, clickWindows, verify, settle_ms, ct, reuse),
             stop_on_error, stop_on_stall, delay_between_ms, progress, ct);
 
-        var text = FormatResults(chain.Results, chain.Errored, chain.Stalled, chain.Refused, chain.WindowChanged);
+        var text = FormatResults(chain.Results, chain.Errored, chain.Stalled, chain.Refused, chain.WindowChanged, chain.WaitFailed);
         var content = new List<ContentBlock> { new TextContentBlock { Text = text } };
 
         // After a refusal the person is using the desktop: it would not come to rest, and nothing was done.
@@ -72,12 +79,16 @@ public static class PerformTools
         return content;
     }
 
-    internal sealed record ChainResult(List<StepResult> Results, bool Errored, bool Stalled, bool Refused = false, bool WindowChanged = false);
+    internal sealed record ChainResult(List<StepResult> Results, bool Errored, bool Stalled, bool Refused = false, bool WindowChanged = false,
+        bool WaitFailed = false);
+
+    /// <summary>Waiting steps do not touch the desktop.</summary>
+    private static bool Acts(ParsedStep step) => step.Action is not ("wait" or "wait_for");
 
     /// <summary>The step loop: runs steps in order, reports progress, stops on error (stop_on_error) or after
     /// three consecutive element steps without visible change (stop_on_stall), and always after a step refused
     /// because the person has the desktop (<see cref="StepResult.Refused"/>) or because another window came to the
-    /// front (<see cref="StepResult.WindowChanged"/>). Only steps carrying an
+    /// front (<see cref="StepResult.WindowChanged"/>) or a wait_for was not met (<see cref="StepResult.WaitFailed"/>). Only steps carrying an
     /// <see cref="StepResult.Effect"/> (element steps) feed the stall tracker.</summary>
     internal static async Task<ChainResult> RunChain(IReadOnlyList<ParsedStep> parsed,
         Func<ParsedStep, int, Task<StepResult>> runStep, bool stopOnError, bool stopOnStall, int delayBetweenMs,
@@ -85,7 +96,7 @@ public static class PerformTools
     {
         var results = new List<StepResult>();
         var stall = new StallTracker();
-        bool errored = false, stalled = false, refused = false, windowChanged = false;
+        bool errored = false, stalled = false, refused = false, windowChanged = false, waitFailed = false;
 
         for (int i = 0; i < parsed.Count; i++)
         {
@@ -109,6 +120,9 @@ public static class PerformTools
             // Same here: the rest of the chain was planned for the window that is no longer in front.
             if (stepResult.WindowChanged) { windowChanged = true; break; }
 
+            // And for the state that did not come.
+            if (stepResult.WaitFailed) { waitFailed = true; break; }
+
             if (!stepResult.Success && stopOnError) { errored = true; break; }
 
             if (stepResult.Success && stepResult.Effect is { } effect && stall.Record(effect) && stopOnStall)
@@ -121,7 +135,7 @@ public static class PerformTools
                 await Task.Delay(delayBetweenMs, ct);
         }
 
-        return new ChainResult(results, errored, stalled, refused, windowChanged);
+        return new ChainResult(results, errored, stalled, refused, windowChanged, waitFailed);
     }
 
     /// <summary>Where a step presses the mouse at a position the caller read off a picture (label or loc), or null when
@@ -135,8 +149,8 @@ public static class PerformTools
         return target is { } t ? new Point(t.X, t.Y) : null;
     }
 
-    internal static async Task<StepResult> RunStep(ControlGuard control, ParsedStep step, int stepNum, UiTreeService uiTreeService,
-        ObservationService observationService, ObservationStore observationStore, ActionExecutor executor, ClickWindowGuard? clickWindows,
+    internal static async Task<StepResult> RunStep(ControlTurn turn, ParsedStep step, int stepNum, UiTreeService uiTreeService,
+        ObservationService observationService, ObservationStore observationStore, ActionExecutor executor, DesktopService desktop, ClickWindowGuard? clickWindows,
         bool verify, int settleMs, CancellationToken ct, SignatureReuse? reuse = null)
     {
         if (step.IsUnknown)
@@ -148,8 +162,8 @@ public static class PerformTools
 
             // Every acting step passes the gate when it runs (a takeover mid-chain stops at the next step); the
             // tools it calls below then get ControlGuard.Off, so the step is checked exactly once.
-            if (step.Action != "wait")
-                control.Enter();
+            if (Acts(step))
+                turn.Enter();
 
             // if_exists: skip the step when the referenced label is not in the current UI tree
             if (step.GetBool("if_exists") && step.GetString("label") is { } label && uiTreeService.ResolveLabel(label) is null)
@@ -157,6 +171,16 @@ public static class PerformTools
 
             if (clickWindows is not null && ClickPoint(step, l => uiTreeService.ResolveLabel(l)) is { } point)
                 clickWindows.BeforeClick(point);
+
+            if (step.Action == "wait_for")
+            {
+                reuse?.Forget();
+                var (met, seen) = await WaitForTools.Run(observationService, observationStore, desktop,
+                    step.GetEnum<WaitCondition>("condition", default), step.GetString("text"), step.GetString("window"),
+                    step.GetEnum("scope", ObserveScope.Foreground), step.GetString("process"),
+                    WaitSeconds(step), step.GetDouble("interval") ?? 0.5, step.GetDouble("stable_for") ?? 1, progress: null, ct);
+                return new StepResult(stepNum, met, seen, WaitFailed: !met);
+            }
 
             var (text, effect) = await ExecuteStep(step, uiTreeService, observationService, observationStore, executor,
                 verify, settleMs, reuse, ct);
@@ -180,18 +204,26 @@ public static class PerformTools
         }
         catch (Exception ex)
         {
-            return new StepResult(stepNum, false, $"{ex.GetType().Name}: {ex.Message}");
+            return new StepResult(stepNum, false, $"{ex.GetType().Name}: {ex.Message}", WaitFailed: step.Action == "wait_for");
         }
     }
 
     /// <summary>
     /// Rejects a step whose <c>element</c> would be ignored: an agent that names an element expects the
-    /// step to act on exactly that element, so running it without (scroll/move/shortcut/wait have no
+    /// step to act on exactly that element, so running it without (scroll/move/shortcut/wait/wait_for have no
     /// element support) or falling back to label/loc (when <c>element</c> is not a string) and
     /// reporting OK would be a silent lie. An explicit JSON null counts as "not provided".
     /// </summary>
     internal static void ValidateStep(ParsedStep step)
     {
+        if (step.Action == "wait_for")
+        {
+            if (step.GetString("condition") is null)
+                throw new ArgumentException("'condition' required for wait_for action, e.g. active_window, text_exists, element_enabled, idle (see WaitFor)");
+            if (step.GetEnum<WaitCondition>("condition", default) == WaitCondition.Changed)
+                throw new ArgumentException("wait_for does not support 'changed': the change may already be over when the step begins. Name what you expect (active_window, text_exists, element_exists) or use idle");
+        }
+
         if (step.Get("element") is not { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } element)
             return;
 
@@ -270,6 +302,9 @@ public static class PerformTools
         return (plain, null);
     }
 
+    /// <summary>How long a <c>wait_for</c> step waits at most.</summary>
+    internal static double WaitSeconds(ParsedStep step) => Math.Min(step.GetDouble("timeout") ?? 10, MaxWaitSeconds);
+
     // --- Public helpers for testing ---
 
     public static List<ParsedStep> ParseSteps(JsonElement stepsElement)
@@ -292,7 +327,8 @@ public static class PerformTools
     public static string FormatResults(List<StepResult> results, bool stoppedEarly) =>
         FormatResults(results, stoppedEarly, stalled: false);
 
-    internal static string FormatResults(List<StepResult> results, bool stoppedEarly, bool stalled, bool refused = false, bool windowChanged = false)
+    internal static string FormatResults(List<StepResult> results, bool stoppedEarly, bool stalled, bool refused = false, bool windowChanged = false,
+        bool waitFailed = false)
     {
         var sb = new StringBuilder();
         int succeeded = results.Count(r => r.Success);
@@ -309,6 +345,8 @@ public static class PerformTools
             sb.AppendLine($"Stopped after step {results[^1].StepNumber}: the user has the desktop (see ControlStatus). {succeeded}/{total} succeeded.");
         else if (windowChanged)
             sb.AppendLine($"Stopped after step {results[^1].StepNumber}: another window came to the front (stop_on_window_change=true). {succeeded}/{total} succeeded.");
+        else if (waitFailed)
+            sb.AppendLine($"Stopped after step {results[^1].StepNumber}: the state waited for did not come (wait_for). {succeeded}/{total} succeeded.");
         else if (stalled)
             sb.AppendLine($"Stopped after step {results[^1].StepNumber}: no visible change for 3 steps (stall). {succeeded}/{total} succeeded.");
         else if (stoppedEarly)
@@ -340,6 +378,9 @@ public static class PerformTools
         public int? GetInt(string prop) =>
             _raw.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
 
+        public double? GetDouble(string prop) =>
+            _raw.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
+
         public bool GetBool(string prop) =>
             _raw.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.True;
 
@@ -362,6 +403,7 @@ public static class PerformTools
     /// <param name="Refused">The step was refused before it did anything because the person has the desktop;
     /// the chain stops here.</param>
     /// <param name="WindowChanged">The click was not sent because another window came to the front; the chain stops here.</param>
+    /// <param name="WaitFailed">A wait_for whose condition was not met or could not be checked; the chain stops here.</param>
     public sealed record StepResult(int StepNumber, bool Success, string Message, ActionEffect? Effect = null,
-        bool Refused = false, bool WindowChanged = false);
+        bool Refused = false, bool WindowChanged = false, bool WaitFailed = false);
 }

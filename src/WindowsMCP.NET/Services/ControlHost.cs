@@ -16,6 +16,12 @@ internal static class HookClassifier
 {
     public static bool IsOwn(nuint extraInfo) => extraInfo == InputTag.Value;
 
+    /// <summary>The key press Windows itself injects while it serves a UI Automation call (select, set value, set
+    /// focus): the reserved key 0xB9, which no keyboard sends. It is not the person, and the server's own element
+    /// actions cause it.</summary>
+    public static bool IsAccessibilityKey(uint vk, uint flags) =>
+        vk == 0xB9 && (flags & InputHooks.LLKHF_INJECTED) != 0;
+
     /// <summary>A move event the server caused: tagged, or the echo of one of its own recent <c>SetCursorPos</c>
     /// calls (which carry no tag) at exactly a point it set.</summary>
     public static bool IsOwnMove(nuint extraInfo, Point pt) => IsOwn(extraInfo) || ServerCursor.WasSetTo(pt);
@@ -222,7 +228,8 @@ public sealed unsafe class ControlHost(ControlGuard guard, ControlConfig config,
             if (nCode >= 0 && s_guard is { } g)
             {
                 ref readonly var info = ref *(InputHooks.KBDLLHOOKSTRUCT*)lParam;
-                if (!HookClassifier.IsOwn(info.dwExtraInfo) && HookClassifier.ClassifyKeyboard((int)wParam) == HookEvent.ButtonOrWheel)
+                if (!HookClassifier.IsOwn(info.dwExtraInfo) && !HookClassifier.IsAccessibilityKey(info.vkCode, info.flags)
+                    && HookClassifier.ClassifyKeyboard((int)wParam) == HookEvent.ButtonOrWheel)
                     g.OnUserButtonKeyOrWheel();
             }
         }

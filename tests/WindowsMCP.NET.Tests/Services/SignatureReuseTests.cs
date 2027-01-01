@@ -196,7 +196,7 @@ public sealed class SignatureReuseTests : IDisposable
     {
         Click("B");
         var step = PerformTools.ParseSteps(JsonElement.Parse($"[{json}]"))[0];
-        await PerformTools.RunStep(ControlGuard.Off, step, 2, null!, null!, null!, null!, null, verify, 0,
+        await PerformTools.RunStep(new ControlTurn(ControlGuard.Off), step, 2, null!, null!, null!, null!, null!, null, verify, 0,
             TestContext.Current.CancellationToken, _reuse);
         Click("C");
 

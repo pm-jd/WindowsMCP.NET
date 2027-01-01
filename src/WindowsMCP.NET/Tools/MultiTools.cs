@@ -110,7 +110,7 @@ public static class MultiTools
                 if (results.Count > 0) control.Enter(); // a takeover between two fields stops the run
                 InputFactory.MoveCursor(cx, cy);
                 InputFactory.Click(User32.MOUSEEVENTF_LEFTDOWN, User32.MOUSEEVENTF_LEFTUP);
-                InputFactory.Send(InputFactory.BuildTextInputs(text));
+                TextTyper.Type(TextKeyboard.Instance, text, clear: false, pressEnter: false, clicked: new Point(cx, cy));
                 results.Add($"{desc}=\"{text}\"");
             }
 

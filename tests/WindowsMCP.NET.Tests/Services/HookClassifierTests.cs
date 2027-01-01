@@ -9,6 +9,17 @@ public class HookClassifierTests
     [Fact]
     public void OwnTag_IsRecognised() => Assert.True(HookClassifier.IsOwn(InputTag.Value));
 
+    /// <summary>While Windows serves a UI Automation call it presses the reserved key 0xB9 (measured on Windows 11:
+    /// selecting a tab of a Win32 dialog, tagged "MSAA"; setting a value or the focus, no tag): nobody touched the
+    /// keyboard.</summary>
+    [Theory]
+    [InlineData(0xB9u, 0x10u, true)]  // injected
+    [InlineData(0xB9u, 0x12u, true)]  // injected from a lower integrity level
+    [InlineData(0xB9u, 0x00u, false)] // from a real keyboard
+    [InlineData(0x41u, 0x10u, false)] // another injected key, e.g. remote support
+    public void KeyPressedByWindowsForAnAccessibilityCall(uint vk, uint flags, bool expected) =>
+        Assert.Equal(expected, HookClassifier.IsAccessibilityKey(vk, flags));
+
     [Theory]
     [InlineData(0u)]
     [InlineData(1u)]

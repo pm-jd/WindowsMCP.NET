@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using WindowsMcpNet.Native;
 
@@ -15,6 +14,9 @@ public sealed class ScreenCaptureService
 {
     /// <summary>ERROR_INVALID_HANDLE: what the GDI screen copy fails with when the session has no display.</summary>
     internal const int ErrorInvalidHandle = 6;
+
+    /// <summary>Click targets were hit as reliably as on a PNG (144 of 144, PNG 96 of 96), at a sixth to an eighth of the size.</summary>
+    private const long JpegQuality = 80;
 
     private readonly Func<Rectangle, Bitmap> _grabScreen;
     private readonly Func<Rectangle, CompositeCapture> _composeWindows;
@@ -34,50 +36,15 @@ public sealed class ScreenCaptureService
         _suspension = suspension ?? new CaptureSuspension();
     }
 
-    /// <summary>Scales <paramref name="source"/> so its longest edge is at most <paramref name="maxEdge"/>,
-    /// preserving aspect ratio. Never upscales (a region already within the cap is returned unchanged)
-    /// and never rounds a non-zero edge down to 0.</summary>
-    public static Size ScaleToFit(Size source, int maxEdge)
+    /// <summary>A screen area as JPEG, never scaled: the model clicks in pixels. <paramref name="labels"/> are in
+    /// screen coordinates, those outside the area are dropped. <paramref name="note"/> is set when the image was
+    /// composed from the windows, see <see cref="CaptureBitmap"/>.</summary>
+    public byte[] CaptureJpeg(Rectangle area, out string? note, Func<IReadOnlyList<(int X, int Y, string Label)>>? labels = null)
     {
-        var longestEdge = Math.Max(source.Width, source.Height);
-        if (longestEdge <= maxEdge)
-            return source;
-
-        var scale = (double)maxEdge / longestEdge;
-        var width = Math.Max(1, (int)Math.Round(source.Width * scale));
-        var height = Math.Max(1, (int)Math.Round(source.Height * scale));
-        return new Size(width, height);
-    }
-
-    /// <summary>Captures <paramref name="region"/> of the screen via GDI, downscales it (HighQualityBicubic)
-    /// to fit within <paramref name="maxEdge"/> on its longest side, and encodes it as JPEG at
-    /// <paramref name="quality"/> (0-100). Used by the Observe tool's optional screenshot.
-    /// <paramref name="note"/> is set when the image was composed from the windows, see <see cref="CaptureBitmap"/>.</summary>
-    public byte[] CaptureRegionJpeg(Rectangle region, out string? note, int maxEdge = 1568, long quality = 80)
-    {
-        using var captured = CaptureBitmap(region, out note);
-
-        var targetSize = ScaleToFit(region.Size, maxEdge);
-        using var resized = targetSize == region.Size ? null : Resize(captured, targetSize);
-
-        return EncodeJpeg(resized ?? captured, quality);
-    }
-
-    private static Bitmap Resize(Bitmap source, Size targetSize)
-    {
-        var resized = new Bitmap(targetSize.Width, targetSize.Height, PixelFormat.Format32bppArgb);
-        try
-        {
-            using var graphics = Graphics.FromImage(resized);
-            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            graphics.DrawImage(source, new Rectangle(Point.Empty, targetSize));
-            return resized;
-        }
-        catch
-        {
-            resized.Dispose();
-            throw;
-        }
+        using var captured = CaptureBitmap(area, out note);
+        if (labels is not null)
+            DrawLabels(captured, DisplayLayout.ToImage(labels(), area));
+        return EncodeJpeg(captured, JpegQuality);
     }
 
     private static byte[] EncodeJpeg(Bitmap bitmap, long quality)
@@ -182,6 +149,17 @@ public sealed class ScreenCaptureService
 
         using var ms = new MemoryStream(pngBytes);
         using var bitmap = new Bitmap(ms);
+        DrawLabels(bitmap, annotations);
+
+        using var outMs = new MemoryStream();
+        bitmap.Save(outMs, ImageFormat.Png);
+        return outMs.ToArray();
+    }
+
+    private static void DrawLabels(Bitmap bitmap, IReadOnlyList<(int X, int Y, string Label)> annotations)
+    {
+        if (annotations.Count == 0) return;
+
         using var graphics = Graphics.FromImage(bitmap);
 
         using var font = new Font("Arial", 10, FontStyle.Bold);
@@ -195,9 +173,5 @@ public sealed class ScreenCaptureService
             graphics.FillRectangle(bgBrush, rect);
             graphics.DrawString(label, font, textBrush, x, y - textSize.Height - 1);
         }
-
-        using var outMs = new MemoryStream();
-        bitmap.Save(outMs, ImageFormat.Png);
-        return outMs.ToArray();
     }
 }

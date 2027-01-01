@@ -110,6 +110,15 @@ internal static partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool IsIconic(nint hWnd);
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetGUIThreadInfo(uint idThread, ref GUITHREADINFO pgui);
+
+    /// <summary>For messages that carry text; 0 when the window did not answer in time.</summary>
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    internal static partial nint SendMessageTimeoutW(nint hWnd, uint msg, nint wParam, string lParam,
+        uint fuFlags, uint uTimeout, out nint lpdwResult);
+
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int GetClassNameW(nint hWnd, char[] lpClassName, int nMaxCount);
 
@@ -189,6 +198,15 @@ internal struct POINT
 {
     public int X;
     public int Y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct GUITHREADINFO
+{
+    public uint cbSize;
+    public uint flags;
+    public nint hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+    public RECT rcCaret;
 }
 
 [StructLayout(LayoutKind.Sequential)]

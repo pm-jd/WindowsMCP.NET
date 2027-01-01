@@ -7,6 +7,7 @@ internal static partial class InputHooks
 {
     public const int WH_KEYBOARD_LL = 13;
     public const int WH_MOUSE_LL = 14;
+    public const uint LLKHF_INJECTED = 0x10;
     public const uint WM_QUIT = 0x0012;
     public const uint WM_TIMER = 0x0113;
     public const uint WM_APP = 0x8000;

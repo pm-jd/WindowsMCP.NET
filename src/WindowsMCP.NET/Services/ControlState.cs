@@ -112,4 +112,8 @@ public static class ControlText
     /// <summary>Why an AI action was refused — the message of <c>ControlException</c>.</summary>
     public static string Refusal(ControlDecision d) => string.Create(CultureInfo.InvariantCulture,
         $"the user took over the desktop {(long)Math.Floor(d.SinceTakeover.TotalSeconds)} s ago — AI may act again after {(long)Math.Ceiling(d.Wait.TotalSeconds)} s without user input (see ControlStatus)");
+
+    /// <summary>Why the next step of a chain was refused although the idle timeout has passed.</summary>
+    public static string TakenOverMeanwhile(TimeSpan since) => string.Create(CultureInfo.InvariantCulture,
+        $"the user took over the desktop {(long)Math.Floor(since.TotalSeconds)} s ago, while this chain was running — look at the current screen before going on");
 }
