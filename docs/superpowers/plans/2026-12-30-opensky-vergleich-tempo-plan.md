@@ -394,6 +394,40 @@ Nutzen wie in 5.3, neuer Stand mit B1 und den beiden Korrekturen, je drei Läufe
 Die Zielmarke von 30 % weniger Runden ist weiter verfehlt, die Zeit sinkt aber deutlich. Welcher Anteil auf B1 und welcher auf die
 Korrekturen entfällt, ist nicht getrennt gemessen.
 
+### 5.5 Ergebnis von M2 (2027-01-01): Startwerte bleiben
+
+Testrechner mit Windows 11 (VM), echte Maus- und Tastatureingaben, 18 Aktionen in Editor, Rechner, Explorer, Ordneroptionen,
+Startmenü und einem WinForms-Formular, je 6 Läufe. Aufgenommen wurde derselbe Ausschnitt wie bei `ScreenSettler`, alle 25 bis 40 ms,
+2,6 s lang. Die Regel wurde danach auf den Aufnahmen nachgerechnet, nicht im Server gemessen. Zeit null ist das Ende der Eingabe.
+
+| Aktion (Median) | erste Änderung | ganz ruhig |
+|---|---:|---:|
+| Text tippen, Ziffer, Reiter wechseln | 0 ms | 0 bis 36 ms |
+| Ordner öffnen, neuer Ordner, Auswahlliste, Rückfrage | 0 bis 92 ms | 92 bis 345 ms |
+| Menüs, Kontextmenü | 30 bis 216 ms | 352 bis 422 ms |
+| Neues Explorer-Fenster, Häkchen, Suchleiste | 32 bis 77 ms | 520 bis 692 ms |
+| Speichern-Dialog | 131 ms | 1.018 ms |
+| Startmenü | 0 ms | 2.082 ms |
+
+Ohne das Formular, das absichtlich 1,5 s lädt (102 Läufe). „Grob falsch“ heißt: Mehr als 5 % des Bildes weichen vom Endbild ab,
+oder ein Fenster fehlt.
+
+| Mindestzeit / Abstand | Bild im Mittel nach | grob falsch | kleine Reste |
+|---|---:|---:|---:|
+| 200 / 100 ms | 444 ms | 4 | 17 |
+| 300 / 100 ms | 493 ms | 2 | 16 |
+| **400 / 100 ms (heute)** | **546 ms** | **1** | **18** |
+| 600 / 100 ms | 689 ms | 0 | 11 |
+| 400 / 200 ms | 688 ms | 0 | 6 |
+
+- Entscheidung: 400, 100 und 1.200 ms bleiben. Die Obergrenze wurde nie erreicht, das späteste Bild kam nach 920 ms.
+- Der eine grobe Fehler war ein Kontextmenü, das sich erst nach mehr als 600 ms zeigte. Ein Abstand von 200 ms hätte
+  ihn vermieden, kostet aber jede Kette im Mittel 140 ms.
+- Die kleinen Reste: Der Editor zeichnet Suchleiste (0,1 % der Bildpunkte) und Speichern-Dialog (0,3 %) in zwei Schüben fertig, das
+  Startmenü einen Teil seines Inhalts nach 1,5 s (1,5 bis 2 %). Menü und Dialog sind auf diesen Bildern schon da.
+- Das Formular mit 1,5 s Ladezeit war in allen 6 Läufen zu früh fotografiert, wie erwartet. Dafür gibt es `wait_for` (C1).
+- Nicht gemessen: MCS, langsamere Rechner, erster Start eines Programms, 2026.12.8 zum Vergleich.
+
 ## 6. Reihenfolge
 
 Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefert werden.
@@ -402,10 +436,10 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
 - [x] 1a. A1: Markierung von `Wait` und `WaitFor`, Test
 - [x] 1b. A1: Gegenprobe in Claude Code nach der Installation
 - [x] 2. B2: kein zweites PNG
-- [ ] 3. M1 und M2 als Ausgangswert auf dem Testrechner. M1 nachgeholt mit 2026.12.8, siehe 5.3. M2 offen
+- [x] 3. M1 und M2 auf dem Testrechner: nachgeholt, siehe 5.3 und 5.5
 
 **Stufe 2 — Runden sparen**
-- [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. M2 auf dem Testrechner steht aus
+- [x] 4. A2: `ScreenSettler`, zuerst nur in `Perform`. Startwerte mit M2 bestätigt, siehe 5.5
 - [x] 5. A4: Stopp bei Fensterwechsel
 - [x] 6. A3: `look` für `Perform` und die Einzelwerkzeuge
 - [x] 7a. C2: Anweisungen anpassen
