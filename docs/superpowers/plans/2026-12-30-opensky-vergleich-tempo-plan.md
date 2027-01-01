@@ -354,7 +354,12 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
     Elemente, 25 statt 32 Abfragen, Prüfung 702 → 439 ms (Median aus je 4 Läufen).
   - Behoben mit `WindowRoles`: Geprüft werden alle eigenständigen Fenster eines Prozesses, nicht mehr nur das unterste.
     Minimierte Fenster liefern keine Elemente. Dialoge, Menüs und Panes mit Besitzerfenster gelten weiter als sichtbar.
-  - Offen: Vorher/nachher-Messung der Korrektur an Mailprogramm, WinForms-Testfenster und MCS.
+  - Gemessen an WinForms-Testfenstern (01.01.2027, sichtbarer Desktop): Mit minimiertem Nebenfenster zuunterst fallen
+    genau die 16 Knöpfe einer verdeckten Pane, das verdeckte Fenster dahinter und das minimierte Fenster weg (61 → 32 Elemente),
+    bei offenem Menü dieselben 16 Knöpfe und die fünf doppelt gelisteten Einträge (58 → 37). Unverändert: Dialog mit Besitzer, zwei gleichwertige Fenster
+    und das Testfenster mit verdeckten Panes (122 Elemente, Prüfung 325 → 335 ms). Wo das Hauptfenster vorher ungeprüft
+    blieb, kostet die Prüfung jetzt rund 130 bis 160 ms.
+  - Offen: Vorher/nachher-Messung der Korrektur an Mailprogramm (war verdeckt) und MCS.
 - [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
