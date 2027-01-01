@@ -9,6 +9,16 @@ public sealed record ObservedWindow(nint Handle, string Title, string ClassName,
     /// has no nodes; title and rectangle come from Win32. It is reported instead of being left out: an
     /// observation is never silently empty.</summary>
     public bool Unreadable { get; init; }
+
+    /// <summary>Minimized (Win32 <c>IsIconic</c>): nothing of it is on the screen.</summary>
+    public bool Minimized { get; init; }
+
+    /// <summary>Handle of the window that owns this one (Win32 <c>GW_OWNER</c>), zero when it has none.</summary>
+    public nint Owner { get; init; }
+
+    /// <summary>A popup by its window style: <c>WS_POPUP</c> without a caption — menus, drop-down lists,
+    /// tooltips, but also the borderless main window of some applications.</summary>
+    public bool Popup { get; init; }
 }
 
 /// <summary>
@@ -38,8 +48,8 @@ public sealed record ObservedElement(string Id, string Type, string Name, string
     /// affinity when it is resolved later.</summary>
     public nint WindowHandle { get; init; }
 
-    /// <summary>True when the element is NOT in the bottom-most (main) window of its process in that
-    /// observation — a popup, menu or dialog. Ids of transient elements die with their window.</summary>
+    /// <summary>True when the element is NOT in the main window of its process (<c>WindowRoles</c>) in
+    /// that observation — a popup, menu, dialog or another window. Ids of transient elements die with their window.</summary>
     public bool Transient { get; init; }
 }
 

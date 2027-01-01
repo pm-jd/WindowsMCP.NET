@@ -147,6 +147,10 @@ internal static partial class User32
     /// and keeps working in a session that has no display.</summary>
     internal const uint PW_RENDERFULLCONTENT = 0x00000002;
 
+    internal const int GWL_STYLE = -16;
+    internal const long WS_POPUP = 0x80000000;
+    internal const long WS_CAPTION = 0x00C00000;
+
     internal const int GWL_EXSTYLE = -20;
     internal const long WS_EX_TRANSPARENT = 0x00000020;
     internal const long WS_EX_LAYERED = 0x00080000;

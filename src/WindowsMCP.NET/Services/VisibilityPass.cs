@@ -5,7 +5,7 @@ using WindowsMcpNet.Native;
 namespace WindowsMcpNet.Services;
 
 /// <summary>
-/// The visibility check of <c>Observe</c>: decides for every node of a hit-tested (main) window whether
+/// The visibility check of <c>Observe</c>: decides for every node of a hit-tested window (<see cref="WindowRoles"/>) whether
 /// it is visible at its centre, with as few UI Automation hit-tests as possible: each one is a
 /// cross-process call (measured: about 3 ms), and UI Automation has none for several points at once.
 /// What earlier hit-tests already show is not asked again (<see cref="LayerOrder"/>), nor is anything
@@ -19,7 +19,7 @@ internal static class VisibilityPass
     /// Returns whether the time budget left a node without its UIA hit-test.
     /// </summary>
     /// <param name="isTestable">Whether the node takes part: not a root, of a type that can be emitted,
-    /// in the main window of its process.</param>
+    /// in a hit-tested window.</param>
     /// <param name="topLevelAt">The top-level window at a screen point (Win32).</param>
     /// <param name="uiaHitAt">The UIA hit-test: index of the collected node at a screen point, null when
     /// it failed or found an element that was not collected.</param>

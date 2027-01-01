@@ -27,7 +27,7 @@ public static class ObservationFormatter
     /// One block per window (topmost first): a heading, a `focus:` line after the first heading when
     /// set, then its elements. An element belongs to the window whose <see cref="ObservedWindow.Title"/>
     /// equals its <see cref="ObservedElement.Window"/>; a null <c>Window</c> belongs to the last window
-    /// (the bottom-most main window). A window with no elements still gets its heading — unless it is
+    /// (the bottom-most one). A window with no elements still gets its heading — unless it is
     /// mere noise (<see cref="IsNoise"/>). Blocks are followed by a `texts:` line (when non-empty), one
     /// line about windows that did not answer UI Automation (when there are any) and a footer, each
     /// section separated by a blank line.

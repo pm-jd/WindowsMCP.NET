@@ -14,8 +14,8 @@ namespace WindowsMcpNet.Services;
 /// <summary>
 /// Live UIA collector behind the <c>Observe</c> tool. Resolves the target top-level windows for a
 /// scope, walks one cached subtree per window (see <see cref="ObservationBuilder"/>'s header for the
-/// node-list contract this must satisfy), hit-tests visibility for the bottom-most (main) window of
-/// each process, and hands the raw node list to <see cref="ObservationBuilder"/>. A window that does
+/// node-list contract this must satisfy), hit-tests visibility in the application windows of
+/// each process (<see cref="WindowRoles"/>), and hands the raw node list to <see cref="ObservationBuilder"/>. A window that does
 /// not answer UI Automation is reported as unreadable instead of being skipped
 /// (<see cref="ReadWindow"/>). Also resolves a
 /// stored <see cref="ElementLocator"/> back to a live <see cref="AutomationElement"/> for verified
@@ -374,6 +374,9 @@ public sealed class ObservationService : IDisposable
                     rect)
                 {
                     Unreadable = root is null,
+                    Minimized = User32.IsIconic(handle),
+                    Owner = User32.GetWindow(handle, User32.GW_OWNER),
+                    Popup = IsPopup(handle),
                 });
 
                 if (root is not null)
@@ -471,8 +474,8 @@ public sealed class ObservationService : IDisposable
             WalkNode(child, index, depth + 1, windowIndex, nodes, byRuntimeId, ct);
     }
 
-    /// <summary>Hit-tests only the nodes of the bottom-most (main) window of each process — windows
-    /// stacked above it (popups, menus, dialogs) are trusted without hit-testing. A node whose centre
+    /// <summary>Hit-tests only the nodes of application windows — dialogs, menus and
+    /// owned panes lie above their window and are trusted (<see cref="WindowRoles"/>). A node whose centre
     /// lies in another top-level window is not visible (<see cref="ClassifyHit"/>). Runs after the
     /// collecting <see cref="CacheRequest"/>'s scope has closed, so <c>_automation.FromPoint</c> below
     /// makes a fresh, non-cached query — matching the working reference (mcsprobe). The time budget
@@ -483,21 +486,17 @@ public sealed class ObservationService : IDisposable
         List<ObservedWindow> windows, List<ObservedNode> nodes, Dictionary<string, int> byRuntimeId,
         Stopwatch stopwatch, CancellationToken ct)
     {
-        var lastWindowIndexByPid = new Dictionary<int, int>();
-        for (var i = 0; i < windows.Count; i++)
-            lastWindowIndexByPid[windows[i].Pid] = i;
-
+        var roles = new WindowRoles(windows);
         return VisibilityPass.Run(
             windows, nodes,
-            // A window stacked above the main window of its process is trusted as visible.
             node => node.Parent is not null && HitTestableTypes.Contains(node.ControlType)
-                    && lastWindowIndexByPid[windows[node.Window].Pid] == node.Window,
+                    && roles.IsHitTested(node.Window),
             centre => WindowHit.TopLevelOf(WindowHit.WindowAt(centre)),
             centre => UiaHitAt(centre, byRuntimeId),
             () => stopwatch.Elapsed >= Budget, ct);
     }
 
-    /// <summary>What the hit-test found for one node of a main window (see <see cref="ClassifyHit"/>).</summary>
+    /// <summary>What the hit-test found for one node of a hit-tested window (see <see cref="ClassifyHit"/>).</summary>
     internal enum NodeHit
     {
         /// <summary>The UIA hit-test at the node's centre found the node.</summary>
@@ -516,7 +515,7 @@ public sealed class ObservationService : IDisposable
     }
 
     /// <summary>
-    /// Whether a node of a hit-tested (main) window is visible at its centre. First the Win32 question
+    /// Whether a node of a hit-tested window is visible at its centre. First the Win32 question
     /// (<see cref="WindowHit"/>): is the top-level window at that point the node's own window at all?
     /// WinForms lists the items of an open drop-down — and the controls of an owned dialog — under the
     /// main window as well; those copies are drawn in the popup's window, cannot be clicked in the main
@@ -718,6 +717,13 @@ public sealed class ObservationService : IDisposable
     {
         var owner = User32.GetWindow(handle, User32.GW_OWNER);
         return owner != nint.Zero && !User32.IsWindowEnabled(owner);
+    }
+
+    /// <summary><c>WS_POPUP</c> without a full caption: menu, drop-down list, tooltip, borderless window.</summary>
+    private static bool IsPopup(nint handle)
+    {
+        var style = (long)User32.GetWindowLongPtr(handle, User32.GWL_STYLE);
+        return (style & User32.WS_POPUP) != 0 && (style & User32.WS_CAPTION) != User32.WS_CAPTION;
     }
 
     private static string GetProcessName(uint pid)

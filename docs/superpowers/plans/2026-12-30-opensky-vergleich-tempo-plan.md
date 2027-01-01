@@ -352,7 +352,9 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
     wird in beiden Versionen nicht geprüft. Als Hauptfenster gilt das unterste Fenster des Prozesses, und das ist
     dort ein minimiertes Nebenfenster. Mit einer Messvariante, die das größte Fenster prüft: wieder dieselben
     Elemente, 25 statt 32 Abfragen, Prüfung 702 → 439 ms (Median aus je 4 Läufen).
-  - Offen: Hauptfenster richtig bestimmen (minimierte und verdeckte Fenster desselben Prozesses).
+  - Behoben mit `WindowRoles`: Geprüft werden alle eigenständigen Fenster eines Prozesses, nicht mehr nur das unterste.
+    Minimierte Fenster liefern keine Elemente. Dialoge, Menüs und Panes mit Besitzerfenster gelten weiter als sichtbar.
+  - Offen: Vorher/nachher-Messung der Korrektur an Mailprogramm, WinForms-Testfenster und MCS.
 - [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
