@@ -27,7 +27,7 @@ public class PerformStallTests(McpToolsFixture fixture)
     private static async Task<string> RunPerform(string stepsJson, bool stopOnError = true)
     {
         var executor = new ActionExecutor(new FakeInputDriver([]));
-        var result = await PerformTools.Perform(ControlGuard.Off, null!, Svc, new ObservationStore(), executor, ActionLookTests.NoLook, Json(stepsJson),
+        var result = await PerformTools.Perform(ControlGuard.Off, null!, Svc, new ObservationStore(), executor, ActionLookTests.NoLook, null!, Json(stepsJson),
             stop_on_error: stopOnError, snapshot_after: false, delay_between_ms: 0, ct: Ct);
         return result.OfType<TextContentBlock>().Single().Text;
     }

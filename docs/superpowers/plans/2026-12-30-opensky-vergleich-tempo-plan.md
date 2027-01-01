@@ -444,7 +444,15 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
     Chromium nur eines von drei Kindern, obwohl die Suche dieselbe Bedingung hat.
   - Nicht an MCS geprüft.
 - [x] 9. M3, danach B1: siehe 5.4
-- [ ] 10. Über `feat/expect` entscheiden, danach C1
+- [x] 10. C1: `wait_for` als Schritt in `Perform`
+  - Baut nur auf `WaitFor` auf (`WaitForTools.Run`) und braucht `feat/expect` nicht. Über den Branch muss dafür nicht entschieden werden.
+  - Nicht erfüllt oder nicht prüfbar: Die Kette endet immer, auch mit `stop_on_error=false`. `changed` ist gesperrt, weil die
+    Änderung vor Beginn des Schritts schon vorbei sein kann.
+  - Dabei geschlossen: Greift während einer langen Wartezeit jemand ein und ist die Sperrzeit wieder um, hätte die Kette
+    weitergetippt. `ControlTurn` lehnt den nächsten Schritt jetzt ab.
+  - Geprüft auf dem Testrechner (01.01.2027, WinForms-Testfenster, je ein Lauf): Dialog nach 2,5 s, Text landet im Dialog, ganze Kette
+    3,9 s; Warten auf ein Element im Dialog; Dialog bleibt aus, es wird nichts getippt; Taste während der Wartezeit, der nächste
+    Schritt wird abgelehnt. Nicht an MCS geprüft, Nutzen in Runden nicht gemessen.
 
 Nach Stufe 2 entscheiden die Messwerte, ob und in welcher Reihenfolge Stufe 3 nötig ist.
 

@@ -79,13 +79,19 @@ public sealed class ControlGuard
 
     /// <summary>Call before an AI action does anything. Throws <see cref="ControlException"/> while the person has
     /// the desktop; otherwise the AI owns it from now on.</summary>
-    public void Enter()
+    public void Enter() => Enter(continuing: false);
+
+    /// <param name="continuing">The AI has acted before in the same chain: refused also when the person took over
+    /// since then and the idle timeout has passed.</param>
+    internal void Enter(bool continuing)
     {
         ControlOwner? changed;
         lock (_lock)
         {
             if (!Enabled || !_hooksRunning) return;
             var now = _clock();
+            if (continuing && _state.Owner(now) == ControlOwner.User && _state.LastTakeover is { } takeover && now - takeover >= _state.IdleTimeout)
+                throw new ControlException(ControlText.TakenOverMeanwhile(now - takeover));
             var decision = _state.TryAcquire(now);
             if (!decision.Allowed) throw new ControlException(ControlText.Refusal(decision));
             // The AI may move the cursor now: its jump must not count as the person's movement.
@@ -178,5 +184,22 @@ public sealed class ControlGuard
     private void Raise(ControlOwner? changed)
     {
         if (changed is { } owner) OwnerChanged?.Invoke(owner);
+    }
+}
+
+/// <summary>
+/// The gate for the steps of one <c>Perform</c> chain. Once a step has acted, a takeover ends the chain for good:
+/// after a long wait the idle timeout may have passed again, but the rest was planned for a desktop the person has
+/// changed since.
+/// </summary>
+public sealed class ControlTurn(ControlGuard guard)
+{
+    private bool _acted;
+
+    /// <summary>As <see cref="ControlGuard.Enter"/>, for the next acting step.</summary>
+    public void Enter()
+    {
+        guard.Enter(_acted);
+        _acted = true;
     }
 }

@@ -156,7 +156,7 @@ public class ActionLookTests
     [InlineData(Look.None, true, false, false)]
     public async Task Perform_LookReplacesSnapshotAfter(Look? look, bool snapshotAfter, bool image, bool state)
     {
-        var content = await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, Looker(),
+        var content = await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, Looker(), null!,
             JsonElement.Parse("""[{"action":"wait","duration":0}]"""), snapshot_after: snapshotAfter, look: look, ct: Ct);
 
         Assert.Equal(image, content.OfType<ImageContentBlock>().Any());

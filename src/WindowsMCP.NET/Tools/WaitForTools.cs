@@ -46,25 +46,9 @@ public static class WaitForTools
     {
         try
         {
-            var limit = TimeSpan.FromSeconds(Math.Clamp(timeout, 0, MaxTimeoutSeconds));
-            var pause = TimeSpan.FromSeconds(Math.Clamp(interval, 0.1, 5));
-            var query = RequiredQuery(condition, text, window);
-            var probe = CreateProbe(condition, query, observation, store, desktop, scope, process,
-                TimeSpan.FromSeconds(Math.Clamp(stable_for, 0.2, 60)), ct, out var lastNote, out var clock);
-
-            var outcome = await WaitRules.PollAsync(
-                probe, limit, pause,
-                () => clock.Elapsed,
-                (d, token) => Task.Delay(d, token),
-                (checks, elapsed) => progress?.Report(new ProgressNotificationValue
-                {
-                    Progress = (float)Math.Min(elapsed.TotalSeconds, limit.TotalSeconds),
-                    Total = (float)limit.TotalSeconds,
-                    Message = $"check {checks}",
-                }),
-                ct);
-
-            return Format(condition, outcome, limit, lastNote());
+            var (_, result) = await Run(observation, store, desktop, condition, text, window, scope, process,
+                timeout, interval, stable_for, progress, ct);
+            return result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -74,6 +58,34 @@ public static class WaitForTools
         {
             return $"[ERROR] {ex.GetType().Name}: {ex.Message}";
         }
+    }
+
+    /// <summary>The wait itself, shared with the <c>wait_for</c> step of Perform: whether the condition was met, and the
+    /// text that says so. Throws when it cannot be checked at all.</summary>
+    internal static async Task<(bool Met, string Text)> Run(
+        ObservationService observation, ObservationStore store, DesktopService desktop, WaitCondition condition,
+        string? text, string? window, ObserveScope scope, string? process, double timeout, double interval, double stableFor,
+        IProgress<ProgressNotificationValue>? progress, CancellationToken ct)
+    {
+        var limit = TimeSpan.FromSeconds(Math.Clamp(timeout, 0, MaxTimeoutSeconds));
+        var pause = TimeSpan.FromSeconds(Math.Clamp(interval, 0.1, 5));
+        var query = RequiredQuery(condition, text, window);
+        var probe = CreateProbe(condition, query, observation, store, desktop, scope, process,
+            TimeSpan.FromSeconds(Math.Clamp(stableFor, 0.2, 60)), ct, out var lastNote, out var clock);
+
+        var outcome = await WaitRules.PollAsync(
+            probe, limit, pause,
+            () => clock.Elapsed,
+            (d, token) => Task.Delay(d, token),
+            (checks, elapsed) => progress?.Report(new ProgressNotificationValue
+            {
+                Progress = (float)Math.Min(elapsed.TotalSeconds, limit.TotalSeconds),
+                Total = (float)limit.TotalSeconds,
+                Message = $"check {checks}",
+            }),
+            ct);
+
+        return (outcome.Met, Format(condition, outcome, limit, lastNote()));
     }
 
     /// <summary>The text the condition is about: 'window' for window conditions, 'text' for text/element ones,

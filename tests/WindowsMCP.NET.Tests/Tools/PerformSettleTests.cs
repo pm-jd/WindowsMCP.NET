@@ -70,7 +70,7 @@ public class PerformSettleTests
     {
         var screen = Screen(moving: true);
 
-        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, Looker(screen),
+        await PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, Looker(screen), null!,
             JsonElement.Parse("""[{"action":"wait","duration":0}]"""), snapshot_after: false,
             ct: TestContext.Current.CancellationToken);
 

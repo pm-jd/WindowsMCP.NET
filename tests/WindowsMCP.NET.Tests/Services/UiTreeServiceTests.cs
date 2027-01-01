@@ -51,7 +51,7 @@ public class UiTreeServiceTests
     public async Task PerformsPicture_DoesNotReadTheDesktop()
     {
         var result = await PerformTools.Perform(ControlGuard.Off, _tree, null!, null!, null!,
-            new ActionLook(_screen, new ScreenSettler(_screen), _tree.GetAnnotationPoints, _ => ""),
+            new ActionLook(_screen, new ScreenSettler(_screen), _tree.GetAnnotationPoints, _ => ""), null!,
             JsonElement.Parse("""[{"action":"wait","duration":0}]"""), settle_max_ms: 0, ct: TestContext.Current.CancellationToken);
 
         Assert.IsType<ImageContentBlock>(result[0]);

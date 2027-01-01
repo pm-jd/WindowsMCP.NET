@@ -22,7 +22,7 @@ public class PerformWindowChangeTests
 
     private static Task<PerformTools.ChainResult> Run(ClickWindowGuard? guard, params string[] steps) =>
         PerformTools.RunChain([.. steps.Select(Step)],
-            (step, n) => PerformTools.RunStep(ControlGuard.Off, step, n, null!, null!, null!, null!, guard, false, 0,
+            (step, n) => PerformTools.RunStep(new ControlTurn(ControlGuard.Off), step, n, null!, null!, null!, null!, null!, guard, false, 0,
                 TestContext.Current.CancellationToken),
             stopOnError: false, stopOnStall: true, delayBetweenMs: 0, progress: null, TestContext.Current.CancellationToken);
 

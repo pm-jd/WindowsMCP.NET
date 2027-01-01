@@ -54,7 +54,7 @@ public class CancellationTests
         var sw = Stopwatch.StartNew();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, ActionLookTests.NoLook, steps, snapshot_after: false, ct: cts.Token));
+            () => PerformTools.Perform(ControlGuard.Off, null!, null!, null!, null!, ActionLookTests.NoLook, null!, steps, snapshot_after: false, ct: cts.Token));
 
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), $"took {sw.Elapsed}");
     }
