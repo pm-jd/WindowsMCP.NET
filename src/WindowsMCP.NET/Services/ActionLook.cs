@@ -125,6 +125,9 @@ public sealed class ActionLook
         }
     }
 
+    /// <summary>For one chain of element steps, on the same screen this looks at.</summary>
+    internal SignatureReuse ReuseSignatures() => new(_capture);
+
     private Bitmap? CopyPrimary() => _capture.TryCopyScreen(
         DisplayLayout.ResolveCaptureArea(Monitors.Enumerate(), Monitors.VirtualScreen(), null, null));
 

@@ -56,9 +56,13 @@ internal static class ElementTargets
     }
 
     /// <summary>Verification signature scoped to the process instance (pid) that owns the window the
-    /// element was resolved in.</summary>
-    public static Func<string> SignatureFor(ResolvedElement resolved, ObservationService svc, CancellationToken ct) =>
-        GuardSignature(() => svc.Signature(resolved.Pid, ct));
+    /// element was resolved in. In a chain of steps <paramref name="reuse"/> may answer the baseline.</summary>
+    public static Func<string> SignatureFor(ResolvedElement resolved, ObservationService svc, CancellationToken ct,
+        SignatureReuse? reuse = null)
+    {
+        var read = GuardSignature(() => svc.Signature(resolved.Pid, ct));
+        return reuse is null ? read : reuse.ForStep(resolved.Pid, read);
+    }
 
     /// <summary>Maps any failure of the after-walk (window gone, UIA error) to the constant <c>"-"</c>:
     /// the action has already happened and must not turn into an error. Cancellation still propagates.</summary>
@@ -75,7 +79,7 @@ internal static class ElementTargets
             }
             catch (Exception)
             {
-                return "-";
+                return SignatureReuse.Unreadable;
             }
         };
 

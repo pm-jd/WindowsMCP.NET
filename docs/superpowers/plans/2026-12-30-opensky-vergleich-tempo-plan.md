@@ -178,6 +178,7 @@ Bei allen Maßnahmen wird nur die Idee übernommen, kein Code. Zur Lizenz siehe 
 
 ### B3 — Weniger Lesungen je geprüftem Schritt
 
+- **Ergebnis (2027-01-01): Punkt 1 umgesetzt, 2 und 3 nicht.** Statt auf Ruhe zu warten (Punkt 2, mindestens 400 statt 300 ms je Schritt) vergleicht `SignatureReuse` Bilder: Die alte Lesung gilt nur, wenn die Fenster des Programms noch Pixel für Pixel so aussehen wie vor dieser Lesung. So wird eine späte, sichtbare Wirkung nicht dem nächsten Schritt zugerechnet. Unter 250 ms je Lesung lohnt der Vergleich nicht, dann wird wie bisher gelesen. Punkt 3 entfällt: Auch der Explorer mit 12 Fenstern brauchte nur noch 477 ms.
 - **Nutzen:** Bei Ketten mit Element-Ids entfällt fast die Hälfte der teuren Lesungen.
 - **Beleg:** `Click` liest vor und nach der Aktion den ganzen Prozess (`ActionExecutor.cs:287`, `:564-570`, `ObservationService.cs:144-156`) [G]. Median einer Lesung (Excel und Explorer nur ein Lauf): Electron-App A 0,7 s, Mailprogramm 0,5 s, Electron-App B 0,6 s, Excel 2,4 s, Explorer 5,6 s [M].
 - **Änderung:**
@@ -361,7 +362,20 @@ Jeder Schritt ist ein eigener Branch mit eigenem Test und kann allein ausgeliefe
     blieb, kostet die Prüfung jetzt rund 130 bis 160 ms.
   - Mailprogramm, unverdeckt: dieselben 500 Elemente (Obergrenze der Messung), Prüfung 176 → 189 ms, im Rahmen der Streuung.
   - Offen: Vorher/nachher-Messung der Korrektur an MCS.
-- [ ] 8b. M4, danach B3 und B5 einzeln. B4 ist verworfen, siehe dort
+- [x] 8b. M4, danach B3. B4 ist verworfen, siehe dort
+  - M4 (01.01.2027, Arbeitsplatz mit laufenden Programmen, Fenster nicht gezielt im Vordergrund), Median einer
+    Prüflesung: Electron-App 140 ms, Explorer mit 12 Fenstern 477 ms, Messenger 136 ms, Telefonprogramm 1.569 ms,
+    WinForms-Testfenster mit 120 Elementen 319 ms, mit 350 Elementen 982 ms. Zwei Bilder samt Vergleich: 33 bis 207 ms.
+  - B3 umgesetzt mit `SignatureReuse`: Kette mit fünf Klicks 6 statt 10 Lesungen, im Testfenster in allen vier Läufen,
+    alle Wirkungen richtig gemeldet. Ganze Kette im Mittel 6,9 → 6,3 s (120 Elemente, je 4 Läufe, stark streuend) und
+    14,1 → 11,7 s (350 Elemente, je 3 Läufe). Geklickt wurde über UIA-Patterns, nicht mit der Maus.
+- [x] 8c. B5: Element-Ids schneller auflösen
+  - Gemessen alt gegen neu, nur lesend, je 24 Elemente in zwei Durchgängen (Mediane): Electron-App 66 → 42 und 50 → 30 ms,
+    Explorer 43 → 35 und 42 → 29 ms, WinForms-Testfenster mit 120 Elementen 181 → 157 und 203 → 191 ms. Alle 144 Treffer
+    sind dieselben Elemente. Der Gewinn je Schritt ist klein, die Vermutung „größter Rest der Zeit“ traf nicht zu.
+  - Falle: Die Abfrage braucht `TreeFilter` wie bei `Observe`. Ohne ihn lieferte UI Automation in der Taskleiste und in
+    Chromium nur eines von drei Kindern, obwohl die Suche dieselbe Bedingung hat.
+  - Nicht an MCS geprüft.
 - [ ] 9. M3, danach B1
 - [ ] 10. Über `feat/expect` entscheiden, danach C1
 

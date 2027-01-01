@@ -121,10 +121,11 @@ public static class InputTools
     /// resolution failures as exceptions. Resolves the id against the live UI on every call.</summary>
     internal static (string Text, ActionOutcome Outcome) ClickElement(
         ObservationService observationService, ObservationStore observationStore, ActionExecutor executor,
-        string element, MouseButton button, int clicks, ActionMethod method, bool verify, int settleMs, CancellationToken ct)
+        string element, MouseButton button, int clicks, ActionMethod method, bool verify, int settleMs, CancellationToken ct,
+        SignatureReuse? reuse = null)
     {
         var resolved = ElementTargets.Resolve(element, observationStore, observationService);
-        var signature = verify ? ElementTargets.SignatureFor(resolved, observationService, ct) : null;
+        var signature = verify ? ElementTargets.SignatureFor(resolved, observationService, ct, reuse) : null;
         return ClickResolved(resolved, executor, button, Math.Max(1, clicks), method, signature,
             ElementTargets.ClampSettle(settleMs), MouseClickAt);
     }
@@ -132,10 +133,11 @@ public static class InputTools
     /// <summary>Element type counterpart of <see cref="ClickElement"/>.</summary>
     internal static (string Text, ActionOutcome Outcome) TypeElement(
         ObservationService observationService, ObservationStore observationStore, ActionExecutor executor,
-        string element, string text, bool clear, bool pressEnter, bool verify, int settleMs, CancellationToken ct)
+        string element, string text, bool clear, bool pressEnter, bool verify, int settleMs, CancellationToken ct,
+        SignatureReuse? reuse = null)
     {
         var resolved = ElementTargets.Resolve(element, observationStore, observationService);
-        var signature = verify ? ElementTargets.SignatureFor(resolved, observationService, ct) : null;
+        var signature = verify ? ElementTargets.SignatureFor(resolved, observationService, ct, reuse) : null;
         return TypeResolved(resolved, executor, text, clear, pressEnter, signature, ElementTargets.ClampSettle(settleMs));
     }
 
