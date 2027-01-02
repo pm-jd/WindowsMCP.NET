@@ -358,6 +358,17 @@ public class ObservationBuilderTests
     }
 
     [Fact]
+    public void ElementsOfTheBottomMostShownWindow_CarryNoWindowTitle_AlsoAboveAMinimizedWindow()
+    {
+        var windows = new[] { Window(0x11, "Main"), Window(0x22, "Tool") with { Minimized = true } };
+        var nodes = new[] { Node(0, null, 0, 0, "Window", "Main"), Node(1, 0, 1, 0, "Button", "Open") };
+
+        var observation = ObservationBuilder.Build(windows, nodes, 150, Timings, budgetExceeded: false);
+
+        Assert.Null(Assert.Single(observation.Elements).Window);
+    }
+
+    [Fact]
     public void ElementsOfAMinimizedWindow_AreNotListed()
     {
         // Its title-bar buttons are not offscreen for UI Automation, and a hit-test at (-32000, -32000) finds them.

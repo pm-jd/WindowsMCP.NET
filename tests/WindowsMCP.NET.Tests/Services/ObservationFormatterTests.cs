@@ -376,6 +376,35 @@ public class ObservationFormatterTests
     }
 
     [Fact]
+    public void MinimizedWindow_IsMarked_InMarkdownAndJson()
+    {
+        var observation = MakeObservation([Window("Tool") with { Minimized = true }, Window("Main")], []);
+
+        Assert.Contains("## Tool  (app.exe, pid 100) · minimized\n", ObservationFormatter.ToMarkdown(observation));
+        var windows = JsonOf(observation).GetProperty("windows");
+        Assert.True(windows[0].GetProperty("minimized").GetBoolean());
+        Assert.False(windows[1].TryGetProperty("minimized", out _));
+    }
+
+    [Fact]
+    public void Markdown_ElementsAreNeverListedUnderAMinimizedWindow()
+    {
+        var windows = new[]
+        {
+            Window("Doc", pid: 1) with { Minimized = true }, // same title as the shown one
+            Window("Doc", pid: 2),
+            Window("Main", pid: 3),
+            Window("Editor", pid: 4) with { Minimized = true }, // at the bottom, below the main window
+        };
+        var elements = new[] { Element("e1", "Button", "Save") with { Window = "Doc" }, Element("e2", "Button", "Open") };
+
+        var blocks = ObservationFormatter.ToMarkdown(MakeObservation(windows, elements)).Split("## ");
+
+        Assert.Contains("'Save'", blocks.Single(b => b.Contains("pid 2)")));
+        Assert.Contains("'Open'", blocks.Single(b => b.Contains("pid 3)")));
+    }
+
+    [Fact]
     public void Markdown_WindowWithoutElements_IsLeftOutOnlyWhenUntitledNotForegroundAndReadable()
     {
         var windows = new[]

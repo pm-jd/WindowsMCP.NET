@@ -89,6 +89,8 @@ public class ObservationServiceRulesTests
 
     private sealed class Root;
 
+    private static readonly Rectangle Shown = new(0, 0, 800, 600);
+
     /// <summary>Drives <see cref="ObservationService.ReadWindow{TRoot}"/> like the collector does and
     /// records which windows UIA was actually asked for.</summary>
     private sealed class Reader(Func<nint, bool> answers, Func<nint, bool>? stillVisible = null)
@@ -97,8 +99,9 @@ public class ObservationServiceRulesTests
 
         public List<nint> Asked { get; } = [];
 
-        public ObservationService.WindowRead Read(nint handle, uint pid, bool budgetSpent = false) =>
-            ObservationService.ReadWindow(handle, pid, _unreadablePids, budgetSpent,
+        public ObservationService.WindowRead Read(
+            nint handle, uint pid, bool budgetSpent = false, bool minimized = false, Rectangle? rect = null) =>
+            ObservationService.ReadWindow(handle, pid, rect ?? Shown, minimized, _unreadablePids, budgetSpent,
                 h => { Asked.Add(h); return answers(h) ? new Root() : null; },
                 stillVisible ?? (_ => true), out _);
     }
@@ -108,7 +111,7 @@ public class ObservationServiceRulesTests
     {
         var root = new Root();
 
-        var result = ObservationService.ReadWindow(0x10, pid: 1, [], budgetSpent: false, _ => root, _ => true, out var read);
+        var result = ObservationService.ReadWindow(0x10, pid: 1, Shown, minimized: false, [], budgetSpent: false, _ => root, _ => true, out var read);
 
         Assert.Equal(ObservationService.WindowRead.Read, result);
         Assert.Same(root, read);
@@ -117,7 +120,7 @@ public class ObservationServiceRulesTests
     [Fact]
     public void ReadWindow_WindowThatDoesNotAnswer_IsUnreadable_NotSkipped()
     {
-        var result = ObservationService.ReadWindow<Root>(0x10, pid: 1, [], budgetSpent: false, _ => null, _ => true, out var read);
+        var result = ObservationService.ReadWindow<Root>(0x10, pid: 1, Shown, minimized: false, [], budgetSpent: false, _ => null, _ => true, out var read);
 
         Assert.Equal(ObservationService.WindowRead.Unreadable, result);
         Assert.Null(read);
@@ -168,6 +171,41 @@ public class ObservationServiceRulesTests
         Assert.Equal(ObservationService.WindowRead.Read, reader.Read(0x11, pid: 1));
 
         Assert.Equal([(nint)0x10, (nint)0x11], reader.Asked);
+    }
+
+    // --- windows with nothing on the screen: no UI Automation call, one can take seconds for an empty result ---
+
+    [Fact]
+    public void ReadWindow_MinimizedWindow_IsRecordedWithoutAskingUia()
+    {
+        var reader = new Reader(answers: _ => false);
+
+        Assert.Equal(ObservationService.WindowRead.Minimized, reader.Read(0x10, pid: 1, minimized: true));
+        Assert.Equal(ObservationService.WindowRead.Minimized, reader.Read(0x11, pid: 2, minimized: true, budgetSpent: true));
+
+        Assert.Empty(reader.Asked);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 40)]
+    [InlineData(40, 0)]
+    public void ReadWindow_WindowWithoutArea_IsLeftOutWithoutAskingUia(int width, int height)
+    {
+        var reader = new Reader(answers: _ => false);
+
+        Assert.Equal(ObservationService.WindowRead.NoArea, reader.Read(0x10, pid: 1, rect: new Rectangle(5, 5, width, height)));
+
+        Assert.Empty(reader.Asked);
+    }
+
+    [Fact]
+    public void ReadWindow_MinimizedWindowOfAProcessThatDoesNotAnswer_IsMinimized_NotUnreadable()
+    {
+        var reader = new Reader(answers: _ => false);
+
+        Assert.Equal(ObservationService.WindowRead.Unreadable, reader.Read(0x10, pid: 1));
+        Assert.Equal(ObservationService.WindowRead.Minimized, reader.Read(0x11, pid: 1, minimized: true));
     }
 
     // --- time budget (BF4): it limits UIA walks, not the cheap record of windows known to be unreadable ---

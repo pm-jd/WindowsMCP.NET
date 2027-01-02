@@ -40,6 +40,20 @@ internal sealed class WindowRoles
         static long Area(ObservedWindow w) => (long)w.Rect.Width * w.Rect.Height;
     }
 
+    /// <summary>The bottom-most window that is not minimized (the last one when all are): elements without a
+    /// window title belong to it. <see cref="ObservationBuilder"/> and <see cref="ObservationFormatter"/>
+    /// must agree on it.</summary>
+    public static int BottomMostShown(IReadOnlyList<ObservedWindow> windows)
+    {
+        for (var i = windows.Count - 1; i >= 0; i--)
+        {
+            if (!windows[i].Minimized)
+                return i;
+        }
+
+        return windows.Count - 1;
+    }
+
     /// <summary>Whether the visibility of the window's elements is checked: every application window,
     /// because several can lie over each other. Dialogs, menus and owned panes lie above their window and
     /// are trusted as visible; UIA's hit-test is unreliable in them. Of a minimized window nothing is

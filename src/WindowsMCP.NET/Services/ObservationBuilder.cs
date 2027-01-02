@@ -76,7 +76,7 @@ public static class ObservationBuilder
 
         var siblingIndexes = ComputeSiblingIndexes(nodes);
         var childrenByParent = BuildChildrenByParent(nodes);
-        var lastWindowIndex = windows.Count - 1;
+        var lastWindowIndex = WindowRoles.BottomMostShown(windows);
 
         var candidates = new List<(ObservedNode Node, ElementLocator Locator)>();
         foreach (var node in nodes)

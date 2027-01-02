@@ -65,6 +65,12 @@ public sealed class ObservationService : IDisposable
         /// <summary>The window disappeared between its enumeration and the read: it is left out.</summary>
         Gone,
 
+        /// <summary>Nothing of the window is on the screen: it is recorded with what Win32 says about it.</summary>
+        Minimized,
+
+        /// <summary>The window has no area (helper windows of 0×0 pixels): it is left out.</summary>
+        NoArea,
+
         /// <summary>The time budget is spent and the window would need a UIA walk: it is left out and
         /// the observation is truncated.</summary>
         OutOfBudget,
@@ -82,13 +88,21 @@ public sealed class ObservationService : IDisposable
     /// The time budget (<paramref name="budgetSpent"/>) only stops UIA walks: a window of a process
     /// already known to be unreadable costs Win32 calls alone and is still recorded — the timeout that
     /// marked its process is what ate the budget.
+    /// A window without area or minimized is never asked: none of its elements is listed anyway, and the
+    /// answer can take seconds (measured: 3.7 s for a minimized Visual Basic 6 application, for nothing).
     /// </summary>
     internal static WindowRead ReadWindow<TRoot>(
-        nint handle, uint pid, HashSet<uint> unreadablePids, bool budgetSpent,
+        nint handle, uint pid, Rectangle rect, bool minimized, HashSet<uint> unreadablePids, bool budgetSpent,
         Func<nint, TRoot?> read, Func<nint, bool> stillVisible, out TRoot? root)
         where TRoot : class
     {
         root = null;
+        if (rect.Width <= 0 || rect.Height <= 0)
+            return WindowRead.NoArea;
+
+        if (minimized)
+            return WindowRead.Minimized;
+
         if (unreadablePids.Contains(pid))
             return WindowRead.Unreadable;
 
@@ -338,8 +352,10 @@ public sealed class ObservationService : IDisposable
                 ct.ThrowIfCancellationRequested();
 
                 var pid = GetPid(handle);
+                var winRect = GetWindowRectangle(handle);
+                var minimized = User32.IsIconic(handle);
                 Exception? failure = null;
-                var read = ReadWindow(handle, pid, unreadablePids, budgetSpent: stopwatch.Elapsed >= Budget,
+                var read = ReadWindow(handle, pid, winRect, minimized, unreadablePids, budgetSpent: stopwatch.Elapsed >= Budget,
                     h => TryGetRoot(h, out failure), User32.IsWindowVisible, out var root);
 
                 // Logged only now that the window is classified: a window that does not answer is a
@@ -353,12 +369,12 @@ public sealed class ObservationService : IDisposable
                     continue; // later windows of a process known to be unreadable are still recorded
                 }
 
-                if (read == WindowRead.Gone)
+                if (read is WindowRead.Gone or WindowRead.NoArea)
                     continue;
 
-                // A window that did not answer is described by Win32 alone (title, rectangle): those
-                // calls do not depend on the application's UI thread.
-                var rect = root is null ? GetWindowRectangle(handle) : root.Properties.BoundingRectangle.ValueOrDefault;
+                // A window that did not answer or was not asked is described by Win32 alone (title,
+                // rectangle): those calls do not depend on the application's UI thread.
+                var rect = root is null ? winRect : root.Properties.BoundingRectangle.ValueOrDefault;
                 if (rect.Width <= 0 || rect.Height <= 0)
                     continue;
 
@@ -373,8 +389,8 @@ public sealed class ObservationService : IDisposable
                     IsModal(handle),
                     rect)
                 {
-                    Unreadable = root is null,
-                    Minimized = User32.IsIconic(handle),
+                    Unreadable = read == WindowRead.Unreadable,
+                    Minimized = minimized,
                     Owner = User32.GetWindow(handle, User32.GW_OWNER),
                     Popup = IsPopup(handle),
                 });
