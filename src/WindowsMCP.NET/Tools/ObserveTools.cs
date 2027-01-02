@@ -18,7 +18,7 @@ public static class ObserveTools
                  "instead of coordinates — ids stay valid across the last several Observe calls. " +
                  "A window that does not answer UI Automation (an earlier action may still be running, e.g. a modal dialog " +
                  "opened by Invoke) is listed as 'unreadable' without elements instead of being left out — use Screenshot and keyboard/coordinates until it is closed. " +
-                 "format=json shape: {windows:[{title,process,pid,foreground,modal,unreadable?,rect:[x,y,w,h]}], " +
+                 "format=json shape: {windows:[{title,process,pid,foreground,modal,unreadable?,minimized?,rect:[x,y,w,h]}], " +
                  "focus:string|null, elements:[{id,type,name,label?,panel?,window?,value?,toggle?,selected?," +
                  "expanded?,enabled?,rect:[x,y,w,h]}], texts:[string], signature:string, truncated:bool, " +
                  "omitted:int (elements found but not listed because of max_elements), " +

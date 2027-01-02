@@ -26,8 +26,8 @@ public static class ObservationFormatter
     /// <summary>
     /// One block per window (topmost first): a heading, a `focus:` line after the first heading when
     /// set, then its elements. An element belongs to the window whose <see cref="ObservedWindow.Title"/>
-    /// equals its <see cref="ObservedElement.Window"/>; a null <c>Window</c> belongs to the last window
-    /// (the bottom-most one). A window with no elements still gets its heading — unless it is
+    /// equals its <see cref="ObservedElement.Window"/>; a null <c>Window</c> belongs to the bottom-most window
+    /// that is not minimized. A window with no elements still gets its heading — unless it is
     /// mere noise (<see cref="IsNoise"/>). Blocks are followed by a `texts:` line (when non-empty), one
     /// line about windows that did not answer UI Automation (when there are any) and a footer, each
     /// section separated by a blank line.
@@ -103,15 +103,15 @@ public static class ObservationFormatter
     }
 
     /// <summary>
-    /// Assigns each element to exactly one window block: the FIRST window whose <see cref="ObservedWindow.Title"/>
-    /// equals the element's <see cref="ObservedElement.Window"/>, or the last window when <c>Window</c>
+    /// Assigns each element to exactly one window block: the FIRST window not minimized whose <see cref="ObservedWindow.Title"/>
+    /// equals the element's <see cref="ObservedElement.Window"/>, or the bottom-most shown window when <c>Window</c>
     /// is null. Grouping this way up front (rather than matching independently per window) guarantees
     /// each element renders once even when several windows share the same (e.g. empty) title.
     /// </summary>
     private static Dictionary<int, List<ObservedElement>> GroupElementsByWindow(Observation o)
     {
         var groups = new Dictionary<int, List<ObservedElement>>();
-        var lastWindowIndex = o.Windows.Count - 1;
+        var lastWindowIndex = WindowRoles.BottomMostShown(o.Windows);
 
         foreach (var e in o.Elements)
         {
@@ -135,7 +135,7 @@ public static class ObservationFormatter
     {
         for (var i = 0; i < windows.Count; i++)
         {
-            if (windows[i].Title == title)
+            if (windows[i].Title == title && !windows[i].Minimized)
                 return i;
         }
 
@@ -149,6 +149,7 @@ public static class ObservationFormatter
         if (w.Foreground) sb.Append(" · foreground");
         if (w.Modal) sb.Append(" · modal");
         if (w.Unreadable) sb.Append(" · unreadable");
+        if (w.Minimized) sb.Append(" · minimized");
         return sb.ToString();
     }
 
@@ -218,6 +219,7 @@ public static class ObservationFormatter
         };
 
         if (w.Unreadable) dict["unreadable"] = true;
+        if (w.Minimized) dict["minimized"] = true;
         dict["rect"] = ToRectArray(w.Rect);
 
         return dict;
