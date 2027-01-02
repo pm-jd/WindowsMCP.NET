@@ -50,4 +50,13 @@ public class AutoStartManagerTests
         // the task store — only the two known verbs perform registry/schtasks work.
         Assert.Equal(1, AutoStartManager.RunElevatedCommand("--bogus"));
     }
+
+    /// <summary>7, the schtasks default, starts the server below normal: any program using all cores starves it.</summary>
+    [Fact]
+    public void BuildTaskXml_StartsWithNormalPriority()
+    {
+        var xml = AutoStartManager.BuildTaskXml(@"C:\x.exe", "S-1-5-21-1");
+
+        Assert.Contains("<Priority>5</Priority>", xml);
+    }
 }

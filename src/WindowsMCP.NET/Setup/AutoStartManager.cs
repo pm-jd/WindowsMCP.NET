@@ -191,7 +191,8 @@ public static class AutoStartManager
     /// <summary>
     /// Hardened task definition: no battery gating (the USV/EFEM landmine),
     /// no execution-time limit, and "start when available" so a missed logon
-    /// trigger is caught up. Public for unit testing.
+    /// trigger is caught up. Priority 5 = normal (7, the default, is below normal; see
+    /// <see cref="ServerPriority"/>). Public for unit testing.
     /// </summary>
     public static string BuildTaskXml(string exePath, string userSid)
     {
@@ -228,7 +229,7 @@ public static class AutoStartManager
                 <RunOnlyIfIdle>false</RunOnlyIfIdle>
                 <WakeToRun>false</WakeToRun>
                 <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-                <Priority>7</Priority>
+                <Priority>5</Priority>
               </Settings>
               <Triggers>
                 <LogonTrigger>
