@@ -176,6 +176,7 @@ try
             .WithHttpTransport(options => options.Stateless = true);
 
         var app = builder.Build();
+        ServerPriority.EnsureNormal(transport, app.Logger);
 
         // Prevent Ctrl+C keyboard events (sent by Shortcut tool) from killing the server.
         // Shutdown is handled by app.Lifetime.StopApplication() via tray icon instead.
